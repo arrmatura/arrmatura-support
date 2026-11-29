@@ -13,7 +13,6 @@ repos="
 arrmatura/arrmatura
 arrmatura/arrmatura-books
 arrmatura/arrmatura-brain
-arrmatura/arrmatura-canvas
 arrmatura/arrmatura-host
 arrmatura/arrmatura-markdown
 arrmatura/arrmatura-vibe
