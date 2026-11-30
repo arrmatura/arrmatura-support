@@ -10,6 +10,13 @@ set -eu
 libs="$(dirname "$(cd "$(dirname "$0")/.." && pwd)")"
 
 repos="
+arrmatura/api-gmail
+arrmatura/api-gmail-reader
+arrmatura/api-google
+arrmatura/api-mtproto
+arrmatura/api-support
+arrmatura/api-testing
+arrmatura/api-youtube
 arrmatura/arrmatura
 arrmatura/arrmatura-books
 arrmatura/arrmatura-brain
