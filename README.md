@@ -54,7 +54,7 @@ Shared scripts for the sibling projects in `~/Projects`. An npm script calls one
 | `upload.ts <file> [url] [token]` | POST a `{ store: rows[] }` JSON bundle as `upsertBatch` actions of 500 rows (`TARGET_URL`, `TOKEN`); a failed batch stops the upload and exits 1. |
 | `release.sh [patch\|minor\|major\|<version>]` | Release the current package as a GitHub dependency: from a clean `main` in step with `origin`, run `gates`, bump `version` (default `patch`), commit, tag `v<version>`, push both. arrmatura-support's own `npm run release` runs it. |
 
-The scripts share helpers from `arrmatura-host/files`, `meta/` and `ultimus` (`isRecord`, `jsonSource`, `messageOf`, `stringSplit`), and parse their flags with `parseArgs` of `node:util`, so an unknown flag fails; `ops/` holds scripts and their tests.
+The scripts share helpers from `arrmatura-host/files`, `meta/` and `ultimus` (`isRecord`, `jsonSource`, `stringSplit`), and parse their flags with `parseArgs` of `node:util`, so an unknown flag fails; `ops/` holds scripts and their tests.
 
 The esbuild bundle and dev server, `build` and `serve`, are the `arrmatura-web` bin since 2026-11-28, beside its `.xml` plugins: see [its dev tools](../arrmatura-web/README.md#dev-tools). The Tailwind build is each project's own script since the same day, `"build:css": "tailwindcss -i index.css -o www/dist/index.css"`, with `@tailwindcss/cli` in its `devDependencies`: `npx @tailwindcss/cli` fails with `command not found` wherever a linked library brings the package into the tree without its bin.
 

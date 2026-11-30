@@ -18,6 +18,7 @@ arrmatura/arrmatura-markdown
 arrmatura/arrmatura-vibe
 arrmatura/arrmatura-web
 arrmatura/ultimus
+arrmatura/ultimus-date
 alitskevich/firebasis
 arrmatura/arrmatura-support
 "

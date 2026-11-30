@@ -2,7 +2,7 @@ import { existsSync, readFileSync, watch } from "node:fs";
 import { posix } from "node:path";
 import { parseArgs } from "node:util";
 import { mapDirectoryFiles, writeFileContent } from "arrmatura-host/files";
-import { messageOf, strEscapeRegExp, stringSplit } from "ultimus";
+import { strEscapeRegExp, stringSplit } from "ultimus";
 
 /** `../cml/Foo.xml` — a specifier relative to the generated file, always explicitly relative. */
 const importSpecifier = (indexFile: string, sourceFile: string) => {
@@ -205,7 +205,7 @@ if (import.meta.main) {
         try {
           indexCml({ sourceDirs, indexFile, filter });
         } catch (error) {
-          console.error("❌ Error:", messageOf(error) ?? error);
+          console.error("❌ Error:", (error as { message?: unknown })?.message ?? error);
         }
       });
     }

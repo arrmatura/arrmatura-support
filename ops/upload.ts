@@ -1,5 +1,5 @@
 import { readFileJsonContent } from "arrmatura-host/files";
-import { assert, isRecord, messageOf } from "ultimus";
+import { assert, isRecord } from "ultimus";
 
 const BATCH_SIZE = 500;
 
@@ -43,6 +43,6 @@ async function upload(target: string, bundle: unknown) {
 }
 
 upload(url, readFileJsonContent(file)).catch((error) => {
-  console.error(messageOf(error) ?? error);
+  console.error((error as { message?: unknown })?.message ?? error);
   process.exit(1);
 });
