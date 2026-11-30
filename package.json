@@ -26,6 +26,7 @@
     "@types/bun": "^1.4.4"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
     "arrmatura": "github:arrmatura/arrmatura#semver:^7.0.1",
     "ultimus": "github:arrmatura/ultimus#semver:^2.4.0"
   },
