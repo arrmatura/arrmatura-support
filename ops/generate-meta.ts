@@ -21,7 +21,7 @@ const { values, positionals } = parseArgs({
 const [outDir] = positionals;
 if (!outDir)
   throw new Error(
-    "usage: arrmatura-support generate-meta <outDir> [--meta=<dir>] [--no-zod] [--overlay=<lang>] [--watch]",
+    "usage: arrmatura-support generate-meta <outDir> [--meta=<dir>] [--no-zod] [--overlay=<lang>] [--watch]"
   );
 
 const metaDir = values.meta;

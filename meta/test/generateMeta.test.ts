@@ -76,21 +76,21 @@ describe("generateMeta", () => {
   it("names a struct without fields", () => {
     put("structs/empty.json", { description: "no fields" });
     expect(() => generateMeta({ metaDir: metaDir(), outDir: outDir() })).toThrow(
-      'empty.json: expected { "fields": [...] }',
+      'empty.json: expected { "fields": [...] }'
     );
   });
 
   it("names a primitives file that is not { items }", () => {
     put("primitives.json", [{ id: "code" }]);
     expect(() => generateMeta({ metaDir: metaDir(), outDir: outDir() })).toThrow(
-      'primitives.json: expected { "items": [...] }',
+      'primitives.json: expected { "items": [...] }'
     );
   });
 
   it("names a functions file whose item has no module", () => {
     put("functions.json", { items: [{ id: "slug" }] });
     expect(() => generateMeta({ metaDir: metaDir(), outDir: outDir() })).toThrow(
-      'functions.json: every item needs a string "id" and a string "from"',
+      'functions.json: every item needs a string "id" and a string "from"'
     );
   });
 });

@@ -37,7 +37,7 @@ const SCRIPT_PATH = new RegExp(`node_modules/(${names})/`, "g");
 const listed = (dir: string): Set<string> => {
   const pkg = readPackage(dir) ?? {};
   const own = ["dependencies", "devDependencies", "peerDependencies"].flatMap((key) =>
-    Object.keys((pkg[key] as Record<string, string> | undefined) ?? {}),
+    Object.keys((pkg[key] as Record<string, string> | undefined) ?? {})
   );
   const parent = dirname(dir);
   // Up to the projects folder: a package.json above it (in the home folder) is no project's.

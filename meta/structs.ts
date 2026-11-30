@@ -91,7 +91,7 @@ const NAMED = ["primitive", "object", "enum"];
 /** A form's field (display keys, or a `required` predicate) cannot be a data shape's. */
 const isShape = ({ fields }: Struct) =>
   fields.every(
-    (field) => !DISPLAY_KEYS.some((key) => key in field) && ["undefined", "boolean"].includes(typeof field.required),
+    (field) => !DISPLAY_KEYS.some((key) => key in field) && ["undefined", "boolean"].includes(typeof field.required)
   );
 
 const typed = (exported: string) => ["", `export type T${exported.slice(1)} = z.infer<typeof ${exported}>;`];
@@ -192,7 +192,7 @@ export function generateStructs({
       const formatExpr = format(
         spec.protocol === undefined
           ? message
-          : `{ protocol: /${literalBody(spec.protocol)}/${message ? `, error: ${message}` : ""} }`,
+          : `{ protocol: /${literalBody(spec.protocol)}/${message ? `, error: ${message}` : ""} }`
       );
       return normalize
         ? `z.string()${normalize}${limitCalls(spec)}.pipe(${formatExpr})`
@@ -290,7 +290,7 @@ export function generateStructs({
   for (const name of [...structs.keys()].sort()) visit(name);
 
   const fnImports = Object.entries(Object.groupBy([...used].sort(), (fn) => functions.get(fn) ?? "")).map(
-    ([from, fns]) => `import { ${(fns ?? []).join(", ")} } from "${from}";`,
+    ([from, fns]) => `import { ${(fns ?? []).join(", ")} } from "${from}";`
   );
   const imports = [...fnImports, `import { z } from "zod";`].sort().join("\n");
   const enumImport = enums.size ? `import { ${[...enums].sort().join(", ")} } from "./schema.ts";\n` : "";

@@ -187,7 +187,7 @@ if (moves.size && values.fix) {
 } else if (moves.size) {
   const lines = [...moves].map(([from, to]) => `   ${relative(top, from)} → ${relative(top, to)}`).join("\n");
   console.error(
-    `❌ check-folder-structure: ${moves.size} function file(s) off their home (--fix moves them):\n${lines}`,
+    `❌ check-folder-structure: ${moves.size} function file(s) off their home (--fix moves them):\n${lines}`
   );
 }
 

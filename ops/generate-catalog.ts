@@ -22,7 +22,7 @@ const OUTPUT_PATH = path.join(ROOT_DIR, OUT_ARG || "catalog.json");
 // walking instead of special-casing the wrapper name. Does not descend into a component's own body.
 function collectComponents(nodes: XmlNode[] | undefined): XmlNode[] {
   return (nodes ?? []).flatMap((node) =>
-    node?.tag === "Component" && node.attrs?.id ? [node] : collectComponents(node?.nodes),
+    node?.tag === "Component" && node.attrs?.id ? [node] : collectComponents(node?.nodes)
   );
 }
 
