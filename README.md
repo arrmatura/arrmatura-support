@@ -23,9 +23,9 @@ Code a project imports rather than runs, addressed as `arrmatura-support/<name>`
 
 ### Node.js boundary
 
-arrmatura-support holds no door to Node since 2026-11-27. Two doors of [arrmatura-host](../arrmatura-host/README.md) own a part of it: [`arrmatura-host/files`](../arrmatura-host/README.md#the-files-door) the file system (`node:fs`, `node:fs/promises`, `node:path`), [`arrmatura-host/processes`](../arrmatura-host/README.md#the-processes-door) child processes (`node:child_process`). A project imports those modules only through the doors (the projects that extend `configs/biome.node-boundary.json` lint for it); any other Node module (`node:os`, `node:url`, `node:http`, …) it imports directly. A helper only one project uses lives in that project.
+arrmatura-support holds no door to Node since 2026-11-27. Two doors of [arrmatura-host](../arrmatura-host/README.md) own a part of it: [`arrmatura-host/files`](../arrmatura-host/README.md#the-files-door) the file system (`node:fs`, `node:fs/promises`, `node:path`), [`arrmatura-host/processes`](../arrmatura-host/README.md#the-processes-door) child processes (`node:child_process`). A project imports those modules only through the doors (the projects that extend [`arrmatura-configs/biome.node-boundary.json`](../arrmatura-configs/README.md#files) lint for it); any other Node module (`node:os`, `node:url`, `node:http`, …) it imports directly. A helper only one project uses lives in that project.
 
-- An export moves to another door → edit the message in `configs/biome.node-boundary.json`, grep the `noRestrictedImports` overrides in each `biome.json` and its CLAUDE.md boundary heading (and links to its anchor): they still name the old door, and nothing fails.
+- An export moves to another door → edit the message in `arrmatura-configs/biome.node-boundary.json`, grep the `noRestrictedImports` overrides in each `biome.json` and its CLAUDE.md boundary heading (and links to its anchor): they still name the old door, and nothing fails.
 
 ## ops
 
@@ -82,13 +82,7 @@ How a project wires and edits it, and the gotchas: the `arrmatura` skill's [meta
 
 ## configs
 
-Shared base configs. A project that depends on arrmatura-support extends them through `node_modules`, e.g. `"extends": "./node_modules/arrmatura-support/configs/tsconfig.json"`. A lib that arrmatura-support itself depends on uses the sibling path `../arrmatura-support/configs/…`, so no dependency cycle appears.
-
-| File | Purpose |
-| --- | --- |
-| `tsconfig.json` | Strict ESNext + DOM, bundler resolution, no emit. Projects add `include`, `types` and their own options. |
-| `biome.base.json` | Biome settings every project shares: VCS ignore files, 2-space 120-column format, the house lint rules. A project's `biome.json` lists it in `extends` and keeps only `files.includes`, `overrides` and the rules of its own architecture (`useImportExtensions`, `noRestrictedImports`). Not named `biome.json`: Biome would take it for a second root config. Every project pins `@biomejs/biome` `^2.6.9` locally, so every key must load in that version. |
-| `biome.node-boundary.json` | Opt-in second base: the [Node.js boundary](#nodejs-boundary) as a `noRestrictedImports` rule. A project that imports Node through arrmatura-host lists it after `biome.base.json` in `extends`. An `overrides` entry that sets `noRestrictedImports` replaces it, so that entry repeats the pattern. |
+The shared base `tsconfig` and Biome configs live in their own lib: [arrmatura-configs](../arrmatura-configs/README.md).
 
 ## Setup
 

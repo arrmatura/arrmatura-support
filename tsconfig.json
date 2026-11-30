@@ -1,5 +1,5 @@
 {
-  "extends": "./configs/tsconfig.json",
+  "extends": "arrmatura-configs/tsconfig.json",
   "compilerOptions": {
     "noImplicitAny": false,
     "types": ["bun"],

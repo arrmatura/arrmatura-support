@@ -28,6 +28,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "arrmatura": "github:arrmatura/arrmatura#semver:^7.0.1",
+    "arrmatura-configs": "file:../arrmatura-configs",
     "ultimus": "github:arrmatura/ultimus#semver:^2.4.0"
   },
   "peerDependencies": {

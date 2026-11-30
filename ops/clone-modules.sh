@@ -20,6 +20,7 @@ arrmatura/api-youtube
 arrmatura/arrmatura
 arrmatura/arrmatura-books
 arrmatura/arrmatura-brain
+arrmatura/arrmatura-configs
 arrmatura/arrmatura-host
 arrmatura/arrmatura-markdown
 arrmatura/arrmatura-vibe
