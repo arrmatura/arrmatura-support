@@ -23,6 +23,7 @@ arrmatura/arrmatura-brain
 arrmatura/arrmatura-configs
 arrmatura/arrmatura-host
 arrmatura/arrmatura-markdown
+arrmatura/arrmatura-meta
 arrmatura/arrmatura-vibe
 arrmatura/arrmatura-web
 arrmatura/ultimus

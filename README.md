@@ -11,15 +11,11 @@ Keep each shared utility in one home, so sibling projects stop copying it.
 - Share infrastructure utilities across the sibling projects
 - Keep each utility in one home instead of a copy per project
 
-## Imported code
+## Dependency
 
-Code a project imports rather than runs, addressed as `arrmatura-support/<name>`. `arrmatura-support` is private and unpublished, so a project lists the sibling checkout as a `file:` dependency — an app as `"arrmatura-support": "file://../../libs/arrmatura-support"`, a library in `libs/` as `"arrmatura-support": "file://../arrmatura-support"` — never a registry version: it is not on npm. Outside the `~/Projects` checkout, a project depends on a release tag instead: `"arrmatura-support": "github:arrmatura/arrmatura-support#semver:^2.0.0"`. arrmatura-support imports `ultimus`, `arrmatura` and `arrmatura-host` but does not install them, so the project lists them itself.
+`arrmatura-support` is private and unpublished, so a project lists the sibling checkout as a `file:` dependency — an app as `"arrmatura-support": "file://../../libs/arrmatura-support"`, a library in `libs/` as `"arrmatura-support": "file://../arrmatura-support"` — never a registry version: it is not on npm. Outside the `~/Projects` checkout, a project depends on a release tag instead: `"arrmatura-support": "github:arrmatura/arrmatura-support#semver:^2.0.0"`. arrmatura-support imports `ultimus`, `arrmatura` and `arrmatura-host` but does not install them, so the project lists them itself.
 
-| Export | What |
-| --- | --- |
-| `arrmatura-support/meta` | The types the code generated from `.meta` is checked against: `FormField`, one field of a form (`meta/types.ts`). See [the model](#the-model-meta). |
-
-`npm run gates` checks them: typecheck, lint and test.
+A project runs its scripts and imports no code from it. The model generator and its `FormField` type moved to [arrmatura-meta](../arrmatura-meta/README.md) on 2026-12-02.
 
 ### Node.js boundary
 
@@ -48,37 +44,14 @@ Shared scripts for the sibling projects in `~/Projects`. An npm script calls one
 | `check-fresh.ts <npm script> <file or glob>…` | Fail when running the npm script changes any of the files: the generated files were stale. The result stays in place, to be committed. |
 | `check-deps.ts` | Fail when a package under `.` imports a library of `~/Projects/libs` (or runs one from `node_modules/<lib>/` in a script) that neither it nor a package around it lists: it builds only on a stale link. `check:deps` in each project's `gates`. |
 | `check-folder-structure.ts [--fix]` | Fail when a function file sits off its home by the [Code Folder structure](../arrmatura-web/skills/arrmatura/docs/app-structure.md#code-folder-structure): a public one (its folder's `index.ts`, a `package.json` or code outside the folder imports it; tests do not count) at `<dir>/<name>.ts`, an internal one at `<dir>/impl/<name>.ts`. `--fix` moves each with `git mv` and repoints every path to it and in it; then run `lint:fix`. Warns on function files nothing imports. `check:folders` in each project's `gates`. |
-| `generate-meta.ts <outDir> [--meta=<dir>] [--no-zod] [--overlay=<lang>] [--watch]` | Generate a project's model code from `.meta` (default) into `outDir`. See [the model](#the-model-meta). |
 | `index-docs.ts [dir] [--watch]` | Write `www/index.json`, the jsDelivr-shaped tree of the non-ignored files under `dir` (default `docs`) for a books site. |
 | `sitemap.ts <siteUrl> [dir]` | Write `www/sitemap.xml` of a books site: one `<url>` per markdown page of the `index-docs` tree, `<lastmod>` its last commit date. |
 | `upload.ts <file> [url] [token]` | POST a `{ store: rows[] }` JSON bundle as `upsertBatch` actions of 500 rows (`TARGET_URL`, `TOKEN`); a failed batch stops the upload and exits 1. |
 | `release.sh [patch\|minor\|major\|<version>]` | Release the current package as a GitHub dependency: from a clean `main` in step with `origin`, run `gates`, bump `version` (default `patch`), commit, tag `v<version>`, push both. arrmatura-support's own `npm run release` runs it. |
 
-The scripts share helpers from `arrmatura-host/files`, `meta/` and `ultimus` (`isRecord`, `jsonSource`, `stringSplit`), and parse their flags with `parseArgs` of `node:util`, so an unknown flag fails; `ops/` holds scripts and their tests.
+The scripts share helpers from `arrmatura-host/files` and `ultimus` (`isRecord`, `jsonSource`, `stringSplit`), and parse their flags with `parseArgs` of `node:util`, so an unknown flag fails; `ops/` holds scripts and their tests.
 
 The esbuild bundle and dev server, `build` and `serve`, are the `arrmatura-web` bin since 2026-11-28, beside its `.xml` plugins: see [its dev tools](../arrmatura-web/README.md#dev-tools). The Tailwind build is each project's own script since the same day, `"build:css": "tailwindcss -i index.css -o www/dist/index.css"`, with `@tailwindcss/cli` in its `devDependencies`: `npx @tailwindcss/cli` fails with `command not found` wherever a linked library brings the package into the tree without its bin.
-
-## The model (`.meta`)
-
-Every project keeps its model as data in `.meta/` and generates its code with one command, `arrmatura-support generate-meta <outDir>`: an npm script `codegen:meta`, `start:meta` its `-- --watch`, and `check:fresh` (`arrmatura-support check-fresh codegen:meta <outDir files>`) first in `gates`. The generators live in `meta/`, one per module, their shared helpers in `meta/impl/` (the header and write, comment lines, the `{ items }` check); `meta/generateMeta.ts` runs those whose source exists. A malformed source file throws, naming the file.
-
-| Source | Holds | Module in `outDir` | Read as |
-| --- | --- | --- | --- |
-| `enums/<name>.json` | A vocabulary: `{ $comment?, items: [{ id, … }] }` | `shapes.ts`: `<name>Shape` rows `as const`; with zod `schema.ts`: `Z<Name>` / `T<Name>` | `R.enums.<name>` (the `Shape` suffix dropped, `objectMapKeys`) |
-| `forms/<name>.json` | A `Forma` form or table columns: `{ description?, extends?, pick?, partial?, fields }` | `forms.ts`: `forms.<name>`, checked against `FormField` of `arrmatura-support/meta` | `R.forms.<name>` |
-| `strings/<area>.json` | UI texts: an object, nested groups allowed, no arrays | `strings.ts`: `export const <area>` | `R.<area>.<key>` |
-| `structs/<name>.json`, `primitives.json`, `functions.json` | Data shapes: `{ description?, loose?, strict?, extends?, fields }`; custom primitives; the functions a `refine` names | with zod `structs.ts`: `Z<Name>` / `T<Name>`, dependencies first | Zod schemas, types |
-
-A struct field or primitive spec is a string by default; `type` is `boolean`/`number`/`int`/`date`/`isoDate`/`unknown`/`email`/`url`, `primitive`/`object`/`enum` + `typeSpec`, `union` + `typeSpec: "a|b"`, or one `const`; `isMulti` (`minItems`, `maxItems`), `isMap`, `nullable`, `min`/`max`/`exclusiveMin`/`exclusiveMax`/`pattern`/`message`, `protocol` (a `url`'s scheme), `required` (`true`; `false` is the default), `default`, `fallback` (`.catch`), `hint` (`.describe`). `refine` is a `|` pipe: `trim`/`toLowerCase`/`toUpperCase` first, then primitive or struct ids (`.pipe`) and `functions.json` functions (`{ items: [{ id, from }] }`, `.transform`). A struct is `loose`/`strict`, or `extends` a parent (`pick`, `partial`). The full spec: `Spec` in `meta/structs.ts`.
-
-| Flag | Does |
-| --- | --- |
-| `--meta=<dir>` | The model folder, when it is not `./.meta` (a workspace package: `--meta=../../.meta`). |
-| `--no-zod` | Skips `schema.ts` and `structs.ts`, for a project without `zod`. |
-| `--overlay=<lang>` | Writes that language's overlay of `shapes`, `forms` and `strings` as `<lang>.<module>.ts`: only the `<key>:<lang>` translations, rows matched by `id`. |
-| `--watch` | Regenerates on every `.json` change under the model folder; a broken file is reported and the watch goes on. |
-
-How a project wires and edits it, and the gotchas: the `arrmatura` skill's [metadata.md](../arrmatura-web/skills/arrmatura/docs/metadata.md).
 
 ## configs
 

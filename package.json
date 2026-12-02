@@ -7,9 +7,6 @@
   "bin": {
     "arrmatura-support": "bin/index.ts"
   },
-  "exports": {
-    "./meta": "./meta/index.ts"
-  },
   "scripts": {
     "check:deps": "bun bin/index.ts check-deps",
     "check:folders": "bun bin/index.ts check-folder-structure",

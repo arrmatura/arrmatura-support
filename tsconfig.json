@@ -5,5 +5,5 @@
     "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": ["bin", "meta", "ops"]
+  "include": ["bin", "ops"]
 }
