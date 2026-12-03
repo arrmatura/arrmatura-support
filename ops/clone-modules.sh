@@ -24,7 +24,7 @@ arrmatura/arrmatura-configs
 arrmatura/arrmatura-host
 arrmatura/arrmatura-markdown
 arrmatura/arrmatura-meta
-arrmatura/arrmatura-vibe
+arrmatura/vibetron
 arrmatura/arrmatura-web
 arrmatura/ultimus
 arrmatura/ultimus-date

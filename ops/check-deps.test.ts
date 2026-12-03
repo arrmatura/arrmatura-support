@@ -36,8 +36,8 @@ describe("check-deps", () => {
   });
 
   test("fails on a library an npm script runs from node_modules", async () => {
-    const dir = tree({ "package.json": { name: "app", scripts: { vibe: "bun node_modules/arrmatura-vibe/x.ts" } } });
-    expect((await checkDeps(dir)).stderr).toContain("arrmatura-vibe (package.json)");
+    const dir = tree({ "package.json": { name: "app", scripts: { vibe: "bun node_modules/vibetron/x.ts" } } });
+    expect((await checkDeps(dir)).stderr).toContain("vibetron (package.json)");
   });
 
   test("passes when the package lists it, and ignores node_modules and non-library imports", async () => {
