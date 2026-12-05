@@ -55,6 +55,10 @@ The scripts share helpers from `arrmatura-host/files` and `ultimus` (`isRecord`,
 
 The esbuild bundle and dev server, `build` and `serve`, are the `arrmatura-web` bin since 2026-11-28, beside its `.xml` plugins: see [its dev tools](../arrmatura-web/README.md#dev-tools). The Tailwind build is each project's own script since the same day, `"build:css": "tailwindcss -i index.css -o www/dist/index.css"`, with `@tailwindcss/cli` in its `devDependencies`: `npx @tailwindcss/cli` fails with `command not found` wherever a linked library brings the package into the tree without its bin.
 
+## templates
+
+[issue_solver.yml](templates/issue_solver.yml) is a GitHub Actions workflow to copy into a project's `.github/workflows/`: label an issue `accepted`, and Claude Code implements it, opens a PR and merges it once the gates pass. It needs the `GH_TOKEN` secret (a PAT with `repo` scope, for the private `arrmatura/*` dependencies) and `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
+
 ## configs
 
 The shared base `tsconfig` and Biome configs live in their own lib: [arrmatura-configs](../arrmatura-configs/README.md).

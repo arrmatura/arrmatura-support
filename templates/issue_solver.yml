@@ -1,0 +1,209 @@
+name: Issue Solver
+
+# Label an issue `accepted` and Claude implements it as committed code, then the
+# job opens a PR and merges it when the gates pass. The spectomat flow runs only
+# when the issue text asks for it.
+
+on:
+  issues:
+    types: [ labeled ]
+
+concurrency:
+  group: issue-solver
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+env:
+  # Issue text reaches the shell only as environment values, never
+  # interpolated into the script — an issue title cannot inject commands.
+  ISSUE_NUMBER: ${{ github.event.issue.number }}
+  ISSUE_TITLE: ${{ github.event.issue.title }}
+  ISSUE_BODY: ${{ github.event.issue.body }}
+jobs:
+  factory:
+    if: github.event.label.name == 'accepted'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Let npm fetch the git dependencies
+        env:
+          # A PAT with `repo` scope: the arrmatura/* dependencies are private
+          # GitHub repos. The lockfile resolves them over ssh, and
+          # `scripts/link-packages.sh` clones them over https.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::secret GH_TOKEN is not set"; exit 1; }
+          # Scoped to arrmatura/*, so the job's own fetch and push keep their auth.
+          url="url.https://x-access-token:${GH_TOKEN}@github.com/arrmatura/.insteadOf"
+          git config --global --add "$url" "ssh://git@github.com/arrmatura/"
+          git config --global --add "$url" "https://github.com/arrmatura/"
+          # spectomat is public: https needs no token, but the runner has no ssh key.
+          git config --global --add url.https://github.com/spectomat/.insteadOf "ssh://git@github.com/spectomat/"
+
+      - name: Check out arrmatura-support
+        # Shared scripts, run as ../arrmatura-support/ops by the build. Public: no token.
+        run: |
+          git clone --depth 1 https://github.com/arrmatura/arrmatura-support.git ../arrmatura-support
+          cd ../arrmatura-support && npm ci
+
+      - name: Install dependencies
+        env:
+          # actions/checkout sends its own GITHUB_TOKEN as an extra header, which
+          # wins over the token above and cannot read other private repos. Clear
+          # it for this step only, so the job's own push keeps its auth.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: http.https://github.com/.extraheader
+          GIT_CONFIG_VALUE_0: ""
+        run: npm ci
+
+      - name: Configure git identity
+        run: |
+          git config user.name  "spectomat[bot]"
+          git config user.email "spectomat@users.noreply.github.com"
+
+      - name: Create the working branch
+        run: |
+          set -euo pipefail
+          echo "BRANCH=spectomat/issue-${ISSUE_NUMBER}" >> "$GITHUB_ENV"
+          git switch -c "spectomat/issue-${ISSUE_NUMBER}"
+
+      - name: Install Claude Code
+        run: |
+          set -euo pipefail
+          npm i -g @anthropic-ai/claude-code
+          # A fresh runner never sees the interactive trust dialog, so Claude Code
+          # ignores every `permissions` entry of the checked-in .claude/settings.json
+          # and warns about it on every run. Pre-accept the trust for this checkout,
+          # as the warning itself suggests. Nothing is loosened by it: the factory
+          # step below already runs with --dangerously-skip-permissions.
+          config="$HOME/.claude.json"
+          [ -f "$config" ] || echo '{}' > "$config"
+          jq --arg dir "$GITHUB_WORKSPACE" '.projects[$dir].hasTrustDialogAccepted = true' "$config" > "$config.tmp"
+          mv "$config.tmp" "$config"
+
+      - name: Run the factory
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          # +e: the default shell runs with -e, which would exit before the checks below.
+          set +e -uo pipefail
+          test -n "$CLAUDE_CODE_OAUTH_TOKEN" || { echo "::error::secret CLAUDE_CODE_OAUTH_TOKEN is not set"; exit 1; }
+          # Stream every turn: the raw events go to a log, a readable line per
+          # text or tool call goes to the job output.
+          log="$RUNNER_TEMP/claude.jsonl"
+          # The issue itself is the task; printf gives real newlines, which "\n"
+          # inside double quotes does not.
+          prompt=$(printf 'Implement issue #%s:\n\n# %s\n\n%s\n' "$ISSUE_NUMBER" "$ISSUE_TITLE" "$ISSUE_BODY")
+          # Plugins load for this session only, from the packages `npm ci` installed.
+          claude -p "$prompt" \
+            --plugin-dir node_modules/spectomat \
+            --plugin-dir node_modules/arrmatura-web \
+            --model opus \
+            --dangerously-skip-permissions \
+            --verbose \
+            --output-format stream-json \
+            | tee "$log" \
+            | jq -r --unbuffered '
+                select(.type == "assistant") | .message.content[]
+                | if .type == "text" then .text
+                  elif .type == "tool_use" then "→ \(.name) \(.input | tostring | .[0:200])"
+                  else empty end'
+          exit_code=${PIPESTATUS[0]}
+          # No silent exit: a crash, an error result or no result at all fails the step.
+          [ "$exit_code" -eq 0 ] || { echo "::error::claude exited $exit_code"; exit "$exit_code"; }
+          result=$(jq -c 'select(.type == "result")' "$log" | tail -n 1)
+          test -n "$result" || { echo "::error::claude ended without a result"; exit 1; }
+          if [ "$(jq -r '.is_error' <<< "$result")" = "true" ]; then
+            echo "::error::claude failed: $(jq -r '.subtype + ": " + (.result // "")' <<< "$result")"
+            exit 1
+          fi
+          jq -r '.result' <<< "$result"
+
+      - name: Run the verification gates
+        run: |
+          set -uo pipefail
+          if npm run gates 2>&1 | tee "$RUNNER_TEMP/gates.log"; then
+            echo "GATES_OK=true"  >> "$GITHUB_ENV"
+          else
+            echo "GATES_OK=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Push the branch and open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The factory must not rewrite its own CI. GH_TOKEN cannot push
+          # workflow changes at all (the push is rejected outright), and a loop
+          # that could edit the workflow it runs under would be able to grant
+          # itself anything. Drop such changes and say so, rather than failing
+          # the run and discarding work that is otherwise good.
+          default_branch="${GITHUB_REF_NAME:-main}"
+          git fetch -q origin "$default_branch"
+          if ! git diff --quiet "origin/${default_branch}...HEAD" -- .github/; then
+            echo "::warning::factory modified .github/ — reverting those paths"
+            git diff --name-only "origin/${default_branch}...HEAD" -- .github/
+            git checkout "origin/${default_branch}" -- .github/
+            git commit -q -m "chore(spectomat): drop factory changes under .github/" || true
+          fi
+          # --force: re-labelling an issue rebuilds the branch from scratch.
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')
+          if [ -z "$pr" ]; then
+            {
+              printf 'Built by the spectomat factory from #%s.\n\n' "$ISSUE_NUMBER"
+              printf 'Gates passed: `%s`\n\n' "$GATES_OK"
+              printf 'Closes #%s\n' "$ISSUE_NUMBER"
+            } > "$RUNNER_TEMP/pr-body.md"
+            gh pr create \
+              --head "$BRANCH" \
+              --title "$ISSUE_TITLE" \
+              --body-file "$RUNNER_TEMP/pr-body.md"
+            # Re-query rather than parse the created URL, so nothing depends on
+            # what gh happens to print.
+            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')
+          fi
+          test -n "$pr" || { echo "::error::no pull request for $BRANCH"; exit 1; }
+          echo "PR=$pr" >> "$GITHUB_ENV"
+
+      - name: Merge when green, flag when red
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$GATES_OK" = "true" ]; then
+            # `Closes #N` in the PR body closes the issue on merge.
+            gh pr merge "$PR" --squash --delete-branch
+            gh issue comment "$ISSUE_NUMBER" \
+              --body "Built and merged in #${PR}. Closed by the merge."
+          else
+            gh issue edit "$ISSUE_NUMBER" --add-label needs-attention
+            {
+              printf 'The factory ran but the gates failed. PR #%s is open for review.\n\n' "$PR"
+              printf '```\n'
+              tail -c 4000 "$RUNNER_TEMP/gates.log" 2>/dev/null || true
+              printf '\n```\n'
+            } > "$RUNNER_TEMP/issue-comment.md"
+            gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/issue-comment.md"
+            exit 1
+          fi
