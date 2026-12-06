@@ -9,9 +9,9 @@
 // `BookIndexTreeService` reads it as-is with `scope` = `dir`. `--watch` re-indexes whenever a
 // file under `dir` is added, removed or renamed.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, watch } from "node:fs";
+import { watch } from "node:fs";
 import { writeFileContent } from "arrmatura-host/files";
+import { listFiles } from "./impl/listFiles.ts";
 
 /** One node of a jsDelivr `?structure=tree` listing: a directory carries its children. */
 type TreeEntry = {
@@ -40,17 +40,6 @@ function treeOf(paths: string[]): Tree {
     dir.files?.push({ type: "file", name });
   }
   return root;
-}
-
-/**
- * The files under `dir` as they stand in the working tree, minus what git ignores. `-z` keeps a
- * non-ASCII path verbatim; without it git quotes the path and `existsSync` drops the file.
- */
-export function listFiles(dir: string): string[] {
-  const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir];
-  return execFileSync("git", args, { encoding: "utf8" })
-    .split("\0")
-    .filter((path) => path && existsSync(path));
 }
 
 function main() {

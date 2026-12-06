@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { pageRoute } from "./sitemap.ts";
+import { pageRoute } from "./impl/pageRoute.ts";
 
 describe("pageRoute", () => {
   it("is the path under dir, however dir is spelled", () => {

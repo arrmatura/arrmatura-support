@@ -11,9 +11,9 @@
 // file has none.
 
 import { execFileSync } from "node:child_process";
-import { posix } from "node:path";
 import { writeFileContent } from "arrmatura-host/files";
-import { listFiles } from "./index-docs.ts";
+import { listFiles } from "./impl/listFiles.ts";
+import { pageRoute } from "./impl/pageRoute.ts";
 
 const HIDDEN = new Set(["CLAUDE.md", "INDEX.md"]);
 
@@ -33,12 +33,6 @@ function lastCommitDates(dir: string): Map<string, string> {
 }
 
 const escapeXml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
-/** The route of the page at `path` (as git lists it) under `dir`, however `dir` is spelled: `./docs`, `docs/`. */
-export const pageRoute = (dir: string, path: string) => {
-  const doc = posix.relative(dir, path);
-  return doc === "index.md" ? "" : doc;
-};
 
 function main() {
   const [siteUrl, dir = "docs"] = process.argv.slice(2);

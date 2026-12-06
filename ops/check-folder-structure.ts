@@ -8,8 +8,12 @@
 // `<dir>/index.ts` imports it, a package.json names it, or code outside `<dir>` imports it (by relative path or
 // by a package's name). Otherwise it is internal, and lives at `<dir>/impl/<name>.ts`. Tests never make a file
 // public. `--fix` moves each file with `git mv` and repoints every path to it, and every relative path in it.
+//
+// An internal function with one production importer and no test is a private helper of that importer: the check
+// fails and names the file to inline it into. `functions.ts` counts as many callers, since templates call what it
+// re-exports.
 
-import { existsSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -111,8 +115,21 @@ function homeOf(file: string, users: Set<string>): string {
   return isPublic ? join(dir, fileName) : join(dir, "impl", fileName);
 }
 
+/** The names a test file is named after (`test/<name>.test.ts`): a test reaching the function through its caller still covers it. */
+const tested = new Set(code.filter(isTest).map((file) => basename(file).replace(/\.(test|spec|e2e)\.tsx?$/, "")));
+
+/** The one production file that calls an internal function nothing tests, else `undefined`. */
+function soleCaller(file: string, users: Set<string>): string | undefined {
+  if (basename(dirname(file)) !== "impl" || named.has(file) || [...users].some(isTest)) return undefined;
+  if (tested.has(basename(file).replace(/\.tsx?$/, ""))) return undefined;
+  const [caller, ...rest] = users;
+  const name = basename(caller ?? "").replace(/\.tsx?$/, "");
+  return !rest.length && caller && !NOT_FUNCTION.has(name) ? caller : undefined;
+}
+
 const moves = new Map<string, string>();
 const unused: string[] = [];
+const inlines: string[] = [];
 const clashes: string[] = [];
 for (const file of code.filter(isFunctionFile)) {
   const users = importers.get(file) ?? new Set<string>();
@@ -121,7 +138,11 @@ for (const file of code.filter(isFunctionFile)) {
     continue;
   }
   const home = homeOf(file, users);
-  if (home === file) continue;
+  if (home === file) {
+    const caller = soleCaller(file, users);
+    if (caller) inlines.push(`${relative(top, file)} → ${relative(top, caller)}`);
+    continue;
+  }
   if (existsSync(home)) clashes.push(`${relative(top, file)} → ${relative(top, home)} (taken)`);
   else moves.set(file, home);
 }
@@ -159,6 +180,7 @@ function rewrite(file: string): string {
 function fix() {
   const edits = new Map(code.map((file) => [file, rewrite(file)]));
   for (const [from, to] of moves) {
+    mkdirSync(dirname(to), { recursive: true });
     const git = Bun.spawnSync(["git", "mv", "-k", from, to], { cwd: top });
     if (git.exitCode !== 0 || existsSync(from)) throw new Error(`git mv failed: ${relative(top, from)}`);
   }
@@ -191,6 +213,12 @@ if (moves.size && values.fix) {
   );
 }
 
-const failed = clashes.length > 0 || (moves.size > 0 && !values.fix);
+if (inlines.length)
+  console.error(
+    `❌ check-folder-structure: ${inlines.length} function file(s) with one caller and no test: make each a private function of its caller, and delete the file:\n   ${inlines.join("\n   ")}`
+  );
+
+const failed = clashes.length > 0 || inlines.length > 0 || (moves.size > 0 && !values.fix);
 if (failed) process.exit(1);
-if (!moves.size) console.log(`✅ check-folder-structure: every function file is at home (${code.length} source files)`);
+if (!moves.size && !inlines.length)
+  console.log(`✅ check-folder-structure: every function file is at home (${code.length} source files)`);

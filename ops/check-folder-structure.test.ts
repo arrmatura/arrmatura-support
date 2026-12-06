@@ -42,6 +42,7 @@ describe("check-folder-structure", () => {
       "src/index.ts": `export * from "./pub";\n`,
       "src/pub.ts": fn("pub", `import { priv } from "./impl/priv";\n`),
       "src/impl/priv.ts": fn("priv"),
+      "src/test/priv.test.ts": `import { priv } from "../impl/priv";\n`,
     });
     const { code, stdout } = await check(dir);
     expect(code).toBe(0);
@@ -85,6 +86,7 @@ describe("check-folder-structure", () => {
       "src/impl/pub.ts": fn("pub", `import data from "../../data.json";\nimport { deep } from "./deep";\n`),
       "src/impl/deep.ts": fn("deep"),
       "src/test/pub.test.ts": `import { pub } from "../impl/pub";\n`,
+      "src/test/deep.test.ts": `import { deep } from "../impl/deep";\n`,
     });
     const { code } = await check(dir, "--fix");
     expect(code).toBe(0);
@@ -102,5 +104,32 @@ describe("check-folder-structure", () => {
     const { code, stderr } = await check(dir);
     expect(code).toBe(0);
     expect(stderr).toContain("1 function file(s) nothing imports");
+  });
+
+  test("fails on an internal function with one caller and no test, names the caller, and spares the rest", async () => {
+    const dir = tree({
+      "package.json": { name: "app" },
+      "src/index.ts": `export * from "./pub";\n`,
+      "src/pub.ts": fn(
+        "pub",
+        `import { once } from "./impl/once";\nimport { twice } from "./impl/twice";\nimport { tested } from "./impl/tested";\n`
+      ),
+      "src/other.ts": `import { twice } from "./impl/twice";\nexport class Other {}\n`,
+      "src/functions.ts": `export { fromTemplate } from "./impl/fromTemplate";\n`,
+      "src/impl/once.ts": fn("once"),
+      "src/impl/twice.ts": fn("twice"),
+      "src/impl/tested.ts": fn("tested"),
+      "src/impl/named.ts": fn("named"),
+      "src/test/named.test.ts": `import { pub } from "../pub";\n`,
+      "src/impl/fromTemplate.ts": fn("fromTemplate"),
+      "src/test/tested.test.ts": `import { tested } from "../impl/tested";\n`,
+    });
+    const { code, stderr } = await check(dir);
+    expect(code).toBe(1);
+    expect(stderr).toContain("src/impl/once.ts → src/pub.ts");
+    expect(stderr).not.toContain("twice.ts →");
+    expect(stderr).not.toContain("tested.ts →");
+    expect(stderr).not.toContain("named.ts →");
+    expect(stderr).not.toContain("fromTemplate.ts →");
   });
 });
