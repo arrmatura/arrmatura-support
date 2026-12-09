@@ -35,6 +35,7 @@ describe("check-service-signatures", () => {
       "src/CartService.ts":
         "export class CartService {\n  #x = 1;\n  __init() {}\n  get total() { return 1; }\n  add() {}\n  async clear() {}\n}\n",
       "src/CartService.xml": stub("CartService", "add", "clear"),
+      "src/services/index.ts": 'export { CartService } from "../CartService";\n',
       "src/cartTotal.ts": "export const cartTotal = () => 0;\n",
       "src/Card.xml": '<Component id="Card"><Signature purpose="a template" /></Component>\n',
     });
@@ -63,6 +64,20 @@ describe("check-service-signatures", () => {
       expect(out).toContain(line);
     }
     expect(out).not.toContain("App");
+  });
+
+  test("fails on a stubbed class no module imports, a test's import aside", () => {
+    const dir = tree({
+      "src/services/BlendService.ts": "export class BlendService {\n  blend() {}\n}\n",
+      "src/services/BlendService.xml": stub("BlendService", "blend"),
+      "src/index.cml.ts": 'import BlendService from "./services/BlendService.xml";\nexport default { BlendService };\n',
+      "src/test/blend.test.ts": 'import { BlendService } from "../services/BlendService";\n',
+    });
+    const failed = run(dir, "src");
+    expect(failed.exitCode).toBe(1);
+    expect(failed.out).toContain("src/services/BlendService.ts: no module imports it");
+    writeFileContent(join(dir, "src/services/index.ts"), 'export { BlendService } from "./BlendService.ts";\n');
+    expect(run(dir, "src")).toMatchObject({ exitCode: 0 });
   });
 
   test("asks for its dirs", () => {
