@@ -11,6 +11,7 @@ libs="$(dirname "$(cd "$(dirname "$0")/.." && pwd)")"
 
 repos="
 arrmatura/api-firebase
+arrmatura/api-gemini
 arrmatura/api-gmail
 arrmatura/api-google
 arrmatura/api-mtproto
