@@ -19,9 +19,9 @@ A project runs its scripts, and its tests import the helpers of [`arrmatura-supp
 
 ### Node.js boundary
 
-arrmatura-support holds no door to Node since 2026-11-27. Two doors of [arrmatura-host](../arrmatura-host/README.md) own a part of it: [`arrmatura-host/files`](../arrmatura-host/README.md#the-files-door) the file system (`node:fs`, `node:fs/promises`, `node:path`), [`arrmatura-host/processes`](../arrmatura-host/README.md#the-processes-door) child processes (`node:child_process`). A project imports those modules only through the doors (the projects that extend [`arrmatura-configs/biome.node-boundary.json`](../arrmatura-configs/README.md#files) lint for it); any other Node module (`node:os`, `node:url`, `node:http`, …) it imports directly. A helper only one project uses lives in that project.
+arrmatura-support holds no door to Node since 2026-11-27. Two doors of [arrmatura-host](../arrmatura-host/README.md) own a part of it: [`arrmatura-host/files`](../arrmatura-host/README.md#the-files-door) the file system (`node:fs`, `node:fs/promises`, `node:path`), [`arrmatura-host/processes`](../arrmatura-host/README.md#the-processes-door) child processes (`node:child_process`). A project imports those modules only through the doors (the projects that extend [`arrmatura-support/configs/biome.node-boundary.json`](configs/README.md#files) lint for it); any other Node module (`node:os`, `node:url`, `node:http`, …) it imports directly. A helper only one project uses lives in that project.
 
-- An export moves to another door → edit the message in `arrmatura-configs/biome.node-boundary.json`, grep the `noRestrictedImports` overrides in each `biome.json` and its CLAUDE.md boundary heading (and links to its anchor): they still name the old door, and nothing fails.
+- An export moves to another door → edit the message in `configs/biome.node-boundary.json`, grep the `noRestrictedImports` overrides in each `biome.json` and its CLAUDE.md boundary heading (and links to its anchor): they still name the old door, and nothing fails.
 
 ## ops
 
@@ -77,7 +77,7 @@ A fake of one API client lives with that client instead: `api-gmail/testing` (`f
 
 ## configs
 
-The shared base `tsconfig` and Biome configs live in their own lib: [arrmatura-configs](../arrmatura-configs/README.md).
+The shared base `tsconfig` and Biome configs every project extends, and the `functionNamedAfterFile` lint plugin: [configs](configs/README.md).
 
 ## Setup
 

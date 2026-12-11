@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "plugins": {
+    "rules": [{ "functionNamedAfterFile": "./function-named-after-file.grit" }]
+  }
+}

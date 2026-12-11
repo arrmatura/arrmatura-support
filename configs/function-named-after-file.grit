@@ -1,0 +1,27 @@
+language js
+
+// 🔒 A file exports at most one function, and its name is the file's (`parseItem.ts` exports `parseItem`): the
+// Code Folder structure of the `arrmatura` skill (`code-folders.md`). Classes, constants, types, the barrel and
+// rails files (`index`, `consts`, `functions`, `components`, `registry`, `main`) and tests are exempt.
+// `warn` until every project is clean; then `error`.
+or {
+  JsFunctionDeclaration(id=$name),
+  JsVariableDeclarator(id=$name, initializer=JsInitializerClause(expression=$fn)) where {
+    $fn <: or {
+      JsArrowFunctionExpression(),
+      JsFunctionExpression()
+    }
+  }
+} as $d where {
+  $d <: within JsExport(),
+  $d <: not within or {
+    JsFunctionBody(),
+    JsArrowFunctionExpression(),
+    JsFunctionExpression(),
+    JsClassDeclaration()
+  },
+  $filename <: not r".*(?:/tests?/|\.(?:test|spec|e2e)\.|\.d\.ts$|/(?:index|consts|functions|components|registry|main)\.tsx?$).*",
+  $filename <: r".*/([^/]+)\.tsx?$"($base),
+  $base <: not $name,
+  register_diagnostic(span=$d, message="A file exports at most one function, and its name is the file's: move this one to its own file.", severity="error")
+}

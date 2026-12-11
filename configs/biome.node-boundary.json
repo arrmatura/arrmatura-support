@@ -1,0 +1,20 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["node:fs", "node:fs/*", "node:path", "node:child_process"],
+                "message": "The file system and child processes come only through arrmatura-host/files and arrmatura-host/processes; other Node modules are imported directly."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

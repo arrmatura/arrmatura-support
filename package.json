@@ -5,6 +5,10 @@
   "description": "Infrastructure utilities shared by the sibling projects in ~/Projects: scripts, and bun test helpers at arrmatura-support/testing",
   "type": "module",
   "exports": {
+    ".": {
+      "biome": "./configs/biome-manifest.json"
+    },
+    "./configs/*": "./configs/*",
     "./testing": "./testing/index.ts"
   },
   "bin": {
@@ -19,7 +23,7 @@
     "release": "./ops/release.sh",
     "test": "bun test",
     "typecheck": "tsc",
-    "postinstall": "npm run link",
+    "postinstall": "ln -sfn .. node_modules/arrmatura-support && npm run link",
     "link": "./ops/link-modules.sh"
   },
   "dependencies": {
@@ -28,7 +32,6 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
     "arrmatura": "github:arrmatura/arrmatura#semver:^7.0.1",
-    "arrmatura-configs": "file:../arrmatura-configs",
     "ultimus": "github:arrmatura/ultimus#semver:^2.4.0"
   },
   "peerDependencies": {
