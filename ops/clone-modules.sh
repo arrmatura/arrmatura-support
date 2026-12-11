@@ -15,7 +15,6 @@ arrmatura/api-gemini
 arrmatura/api-gmail
 arrmatura/api-google
 arrmatura/api-mtproto
-arrmatura/api-testing
 arrmatura/api-youtube
 arrmatura/arrmatura
 arrmatura/arrmatura-books

@@ -15,7 +15,7 @@ Keep each shared utility in one home, so sibling projects stop copying it.
 
 `arrmatura-support` is private and unpublished, so a project lists the sibling checkout as a `file:` dependency — an app as `"arrmatura-support": "file://../../libs/arrmatura-support"`, a library in `libs/` as `"arrmatura-support": "file://../arrmatura-support"` — never a registry version: it is not on npm. Outside the `~/Projects` checkout, a project depends on a release tag instead: `"arrmatura-support": "github:arrmatura/arrmatura-support#semver:^2.0.0"`. arrmatura-support imports `ultimus`, `arrmatura` and `arrmatura-host` but does not install them, so the project lists them itself.
 
-A project runs its scripts and imports no code from it. The model generator and its `FormField` type moved to [arrmatura-meta](../arrmatura-meta/README.md) on 2026-12-02.
+A project runs its scripts, and its tests import the helpers of [`arrmatura-support/testing`](#testing); no other code. The model generator and its `FormField` type moved to [arrmatura-meta](../arrmatura-meta/README.md) on 2026-12-02.
 
 ### Node.js boundary
 
@@ -54,6 +54,22 @@ Shared scripts for the sibling projects in `~/Projects`. An npm script calls one
 The scripts share helpers from `arrmatura-host/files` and `ultimus` (`isRecord`, `jsonSource`, `stringSplit`), and parse their flags with `parseArgs` of `node:util`, so an unknown flag fails; `ops/` holds scripts and their tests.
 
 The esbuild bundle and dev server, `build` and `serve`, are the `arrmatura-web` bin since 2026-11-28, beside its `.xml` plugins: see [its dev tools](../arrmatura-web/README.md#dev-tools). The Tailwind build is each project's own script since the same day, `"build:css": "tailwindcss -i index.css -o www/dist/index.css"`, with `@tailwindcss/cli` in its `devDependencies`: `npx @tailwindcss/cli` fails with `command not found` wherever a linked library brings the package into the tree without its bin.
+
+## testing
+
+`arrmatura-support/testing` is the set of bun test helpers the sibling apps and libs share, moved here from the `api-testing` lib on 2026-12-11. Each export is one file in `testing/`, imported through the barrel [testing/index.ts](testing/index.ts): `import { stubGlobal } from "arrmatura-support/testing"`. The package has no root export, so a project that runs vitest never loads `bun:test` from it.
+
+A fake of one API client lives with that client instead: `api-gmail/testing` (`fakeGmail`) and `api-google/testing` (`fakeGoogle`).
+
+| Export | What |
+| --- | --- |
+| `stubGlobal(name, value)` | Sets `globalThis[name]` for the running test; the original comes back when the test finishes |
+| `waitFor(check)` | Retries `check` every 50 ms, for about a second, until it stops throwing |
+| `settled(service)` | Waits until a service's `isLoading` is `false` |
+| `advanceTimersByTimeAsync(ms)` | Moves bun's faked time on 1 ms at a time, running pending promises in between |
+| `WebClientServiceStub` | A stand-in for arrmatura-web's `WebClientService`: records toasts, emits and deferred calls |
+| `spyOf(service)` | A service built over the stub, typed as the stub to read what it recorded |
+| `fakeDataApi(stores?)` | arrmatura-web's `DataApiService.upsertObject` over in-memory stores, with watchers |
 
 ## templates
 

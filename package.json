@@ -2,8 +2,11 @@
   "name": "arrmatura-support",
   "version": "2.0.0",
   "private": true,
-  "description": "Infrastructure utilities shared by the sibling projects in ~/Projects",
+  "description": "Infrastructure utilities shared by the sibling projects in ~/Projects: scripts, and bun test helpers at arrmatura-support/testing",
   "type": "module",
+  "exports": {
+    "./testing": "./testing/index.ts"
+  },
   "bin": {
     "arrmatura-support": "bin/index.ts"
   },
