@@ -9,7 +9,8 @@
       "biome": "./configs/biome-manifest.json"
     },
     "./configs/*": "./configs/*",
-    "./testing": "./testing/index.ts"
+    "./testing": "./testing/index.ts",
+    "./runScripts": "./bin/runScripts.ts"
   },
   "bin": {
     "arrmatura-support": "bin/index.ts"
