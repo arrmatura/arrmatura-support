@@ -60,7 +60,7 @@ for (const file of files.filter((path) => SOURCE.test(path))) {
       return whole;
     }
     if (!spec.startsWith("./") && !spec.startsWith("../")) return whole;
-    const [path = spec, query] = spec.split("?");
+    const [path, query] = spec.split("?");
     const base = posix.join(posix.dirname(file), path);
     const ending = ENDINGS.find((end) => isFile(base + end));
     if (ending === undefined) {

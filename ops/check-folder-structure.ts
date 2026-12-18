@@ -14,7 +14,7 @@
 // re-exports.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, normalize, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 /** Folders that hold no source of the project: installed, built, or another tool's. */
@@ -75,7 +75,7 @@ function resolveSpec(fromDir: string, spec: string): string | undefined {
   if (mapped) return allSet.has(mapped) ? mapped : undefined;
   const pkg = spec.startsWith(".") ? undefined : packageOf(spec);
   if (!spec.startsWith(".") && !pkg) return undefined;
-  const base = pkg ? join(pkg.root, pkg.sub) : normalize(join(fromDir, spec));
+  const base = pkg ? join(pkg.root, pkg.sub) : join(fromDir, spec);
   const candidates = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")];
   return candidates.find((candidate) => allSet.has(candidate));
 }
@@ -175,7 +175,7 @@ function rewrite(file: string): string {
     const moved = target && moves.get(target);
     if (moved) return `${quote}${respell(spec, moved, newDir)}${quote}`;
     if (oldDir === newDir || !spec.startsWith(".")) return whole;
-    const raw = normalize(join(oldDir, spec));
+    const raw = join(oldDir, spec);
     const exists =
       allSet.has(raw) || dirs.has(raw) || [".ts", ".tsx", ".js", ".json"].some((ext) => allSet.has(raw + ext));
     if (!exists) return whole;

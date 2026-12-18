@@ -15,6 +15,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const FORWARDED = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const SCRIPT = /\.(ts|sh)$/;
 
 /**
  * Runs `bin` in place of the current process: same stdio, same exit code. A signal sent to this
@@ -42,8 +43,8 @@ export function runScripts(dir: URL, command: string) {
 
   if (!found) {
     const names = readdirSync(scripts)
-      .filter((file) => /\.(ts|sh)$/.test(file))
-      .map((file) => file.replace(/\.(ts|sh)$/, ""))
+      .filter((file) => SCRIPT.test(file))
+      .map((file) => file.replace(SCRIPT, ""))
       .sort();
     console.error(`Usage: ${command} <script> [args]\nScripts: ${names.join(", ")}`);
     process.exit(1);

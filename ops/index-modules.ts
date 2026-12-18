@@ -51,7 +51,6 @@ function indexModule({ moduleDir }: { moduleDir: string }) {
   const sources = collectSources({ sourceDirs: nested.length ? nested : [moduleDir], indexFile });
 
   const services = sources.filter((source) => source.service);
-  // A stub-only `.xml` is dropped entirely — the class registers under the very same tag.
   const templates = sources.filter((source) => !source.stubOnly);
   const exports: [name: string, line: string][] = [
     ...templates.map(({ key, service, xml }): [string, string] => {

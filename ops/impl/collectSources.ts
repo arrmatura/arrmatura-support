@@ -57,7 +57,7 @@ export function collectSources({
         key: chunks.join("_"),
         name: file.name,
         xml: localSpecifier(indexFile, sourceFile),
-        service: hasService ? localSpecifier(indexFile, `${sourceFile.slice(0, -4)}`) : undefined,
+        service: hasService ? localSpecifier(indexFile, sourceFile.slice(0, -4)) : undefined,
         stubOnly: hasService && componentIds(sourceFile).join() === base,
       });
     });
