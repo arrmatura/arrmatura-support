@@ -46,6 +46,11 @@ describe("localSpecifier", () => {
     expect(localSpecifier("index.ts", "client/a.ts")).toBe("./client/a.ts");
   });
 
+  test("names a target in node_modules by its package", () => {
+    expect(localSpecifier("src/index-cml.ts", "node_modules/lib/modules/A.demo.xml")).toBe("lib/modules/A.demo.xml");
+    expect(localSpecifier("src/a.ts", "node_modules/@scope/lib/b.ts")).toBe("@scope/lib/b.ts");
+  });
+
   test("keeps a target outside the package relative", () => {
     expect(localSpecifier("src/index-cml.ts", "../modules/A.xml")).toBe("../../modules/A.xml");
   });
