@@ -1,40 +1,19 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { writeFileContent } from "arrmatura-host/files";
+import { describe, expect, test } from "bun:test";
+import { runOp } from "./impl/runOp.ts";
+import { tempTree } from "./impl/tempTree.ts";
 
-const SCRIPT = `${import.meta.dir}/check-app-root.ts`;
-const dirs: string[] = [];
-afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
-
-/** A project in a temp folder: path → content. */
-function tree(files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), "arrmatura-support-check-app-root-"));
-  dirs.push(dir);
-  for (const [path, content] of Object.entries(files)) writeFileContent(join(dir, path), content);
-  return dir;
-}
-
-/** Runs the script as `arrmatura-support check-app-root` does, in `cwd`. */
-async function checkAppRoot(cwd: string) {
-  const child = Bun.spawn([process.execPath, SCRIPT], { cwd, stdout: "pipe", stderr: "pipe" });
-  const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-  return { code, stderr };
-}
+const checkAppRoot = (cwd: string) => runOp("check-app-root", cwd);
 
 const BUNDLE = '<script src="/dist/index.js" type="module"></script>';
 
 describe("check-app-root", () => {
   test("passes a page that loads the bundle into #app", async () => {
-    const dir = tree({ "www/index.html": `<body><div id="app" class="flex"></div></body>${BUNDLE}` });
-    expect(await checkAppRoot(dir)).toEqual({ code: 0, stderr: "" });
+    const dir = tempTree({ "www/index.html": `<body><div id="app" class="flex"></div></body>${BUNDLE}` });
+    expect(await checkAppRoot(dir)).toMatchObject({ code: 0, stderr: "" });
   });
 
   test("fails a page that loads the bundle with no #app, naming it", async () => {
-    const dir = tree({ "www/app.html": `<body class="flex"></body>${BUNDLE}`, "www/index.html": "<body></body>" });
+    const dir = tempTree({ "www/app.html": `<body class="flex"></body>${BUNDLE}`, "www/index.html": "<body></body>" });
     const { code, stderr } = await checkAppRoot(dir);
     expect(code).toBe(1);
     expect(stderr).toContain("www/app.html");
@@ -42,6 +21,6 @@ describe("check-app-root", () => {
   });
 
   test("passes a project with no www pages", async () => {
-    expect((await checkAppRoot(tree({ "README.md": "# none" }))).code).toBe(0);
+    expect((await checkAppRoot(tempTree({ "README.md": "# none" }))).code).toBe(0);
   });
 });

@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { writeFileContent } from "arrmatura-host/files";
+import { runOp } from "./impl/runOp.ts";
 
-const SCRIPT = `${import.meta.dir}/upload.ts`;
 const BUNDLE_FILE = `${tmpdir()}/arrmatura-support-upload-${process.pid}.json`;
 writeFileContent(BUNDLE_FILE, JSON.stringify({ rows: [{ id: 1 }, { id: 2 }] }));
 
@@ -20,15 +20,7 @@ function backend(reply: () => Response) {
 }
 
 /** Runs the script as `arrmatura-support upload` does, against `url`. */
-async function upload(url: string) {
-  const child = Bun.spawn([process.execPath, SCRIPT, BUNDLE_FILE, url, "token"], { stdout: "pipe", stderr: "pipe" });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { code, stdout, stderr };
-}
+const upload = (url: string) => runOp("upload", process.cwd(), BUNDLE_FILE, url, "token");
 
 const servers: (() => void)[] = [];
 afterAll(() => {

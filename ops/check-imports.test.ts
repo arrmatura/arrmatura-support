@@ -1,37 +1,18 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileContent } from "arrmatura-host/files";
 import { localSpecifier } from "./impl/localSpecifier.ts";
-
-const SCRIPT = `${import.meta.dir}/check-imports.ts`;
-const dirs: string[] = [];
-afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
+import { runOp } from "./impl/runOp.ts";
+import { tempTree } from "./impl/tempTree.ts";
 
 /** A project in a temp git repo: path → content, a package.json given as an object. */
 function tree(files: Record<string, string | object>) {
-  const dir = mkdtempSync(join(tmpdir(), "arrmatura-support-check-imports-"));
-  dirs.push(dir);
-  for (const [path, content] of Object.entries(files)) {
-    writeFileContent(join(dir, path), typeof content === "string" ? content : JSON.stringify(content));
-  }
+  const dir = tempTree(files);
   Bun.spawnSync(["git", "init", "-q"], { cwd: dir });
   return dir;
 }
 
-/** Runs the script as `arrmatura-support check-imports` does, in `cwd`. */
-async function check(cwd: string, ...args: string[]) {
-  const child = Bun.spawn([process.execPath, SCRIPT, ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { code, stdout, stderr };
-}
+const check = (cwd: string, ...args: string[]) => runOp("check-imports", cwd, ...args);
 
 /** An import line of `spec`, built so this file's own text holds no path for the check to read. */
 const imp = (spec: string) => `import { x } from "${spec}";\n`;
