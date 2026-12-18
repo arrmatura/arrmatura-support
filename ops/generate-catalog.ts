@@ -99,30 +99,27 @@ async function main() {
       console.warn(`No components found in ${file}`);
     }
 
-    componentNodes.forEach((componentNode) => {
+    for (const componentNode of componentNodes) {
       const id = String(componentNode.attrs?.id);
-      if (seen.has(id)) return;
+      if (seen.has(id)) continue;
       seen.add(id);
       const signatureNode = componentNode.nodes?.find((node) => node.tag === "Signature");
       const attrs = signatureNode?.attrs ?? {};
-      if (signatureNode && !attrs.private) {
-        const kind = attrs.kind === "component" || attrs.kind === "service" ? attrs.kind : undefined;
-        const signature: ComponentSignature = {
-          id,
-          // Only services carry it, so leave it off UI components rather than defaulting it in.
-          ...(kind ? { kind } : {}),
-          description: text(attrs.description) ?? id,
-          purpose: text(attrs.purpose),
-          name: text(attrs.name) ?? id,
-          icon: text(attrs.icon),
-          group: text(attrs.group),
-          file,
-          ...(EXTENDED ? { properties: propertiesOf(signatureNode.nodes ?? []) } : {}),
-        };
-
-        catalog.push(signature);
-      }
-    });
+      if (!signatureNode || attrs.private) continue;
+      const kind = attrs.kind === "component" || attrs.kind === "service" ? attrs.kind : undefined;
+      catalog.push({
+        id,
+        // Only services carry it, so leave it off UI components rather than defaulting it in.
+        ...(kind ? { kind } : {}),
+        description: text(attrs.description) ?? id,
+        purpose: text(attrs.purpose),
+        name: text(attrs.name) ?? id,
+        icon: text(attrs.icon),
+        group: text(attrs.group),
+        file,
+        ...(EXTENDED ? { properties: propertiesOf(signatureNode.nodes ?? []) } : {}),
+      });
+    }
   }
 
   await fs.writeFile(OUTPUT_PATH, `${JSON.stringify(catalog, null, 2)}\n`);
