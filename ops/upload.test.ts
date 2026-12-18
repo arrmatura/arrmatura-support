@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { writeFileContent } from "arrmatura-host/files";
 import { runOp } from "./impl/runOp.ts";
@@ -25,6 +26,7 @@ const upload = (url: string) => runOp("upload", process.cwd(), BUNDLE_FILE, url,
 const servers: (() => void)[] = [];
 afterAll(() => {
   for (const stop of servers) stop();
+  rmSync(BUNDLE_FILE, { force: true });
 });
 
 describe("upload", () => {
