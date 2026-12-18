@@ -3,12 +3,7 @@ import { posix } from "node:path";
 import { mapDirectoryFiles } from "arrmatura-host/files";
 import { strEscapeRegExp } from "ultimus";
 import type { Source } from "../types.ts";
-
-/** `../cml/Foo.xml` — a specifier relative to the generated file, always explicitly relative. */
-const importSpecifier = (indexFile: string, sourceFile: string) => {
-  const rel = posix.relative(posix.dirname(indexFile), sourceFile);
-  return rel.startsWith(".") ? rel : `./${rel}`;
-};
+import { localSpecifier } from "./localSpecifier.ts";
 
 /** Compiles a file-name glob (`*` only) into an anchored matcher over the basename. */
 const globMatcher = (glob: string) => new RegExp(`^${glob.split("*").map(strEscapeRegExp).join(".*")}$`);
@@ -61,8 +56,8 @@ export function collectSources({
       sources.push({
         key: chunks.join("_"),
         name: file.name,
-        xml: importSpecifier(indexFile, sourceFile),
-        service: hasService ? importSpecifier(indexFile, `${sourceFile.slice(0, -4)}`) : undefined,
+        xml: localSpecifier(indexFile, sourceFile),
+        service: hasService ? localSpecifier(indexFile, `${sourceFile.slice(0, -4)}`) : undefined,
         stubOnly: hasService && componentIds(sourceFile).join() === base,
       });
     });

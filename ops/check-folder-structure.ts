@@ -5,8 +5,8 @@
 //   "check:folders": "arrmatura-support check-folder-structure"
 //
 // A function file exports one function named after the file. It is public, and lives at `<dir>/<name>.ts`, when
-// `<dir>/index.ts` imports it, a package.json names it, or code outside `<dir>` imports it (by relative path or
-// by a package's name). Otherwise it is internal, and lives at `<dir>/impl/<name>.ts`. Tests never make a file
+// `<dir>/index.ts` imports it, a package.json names it, or code outside `<dir>` imports it (by relative path, `#`
+// path or a package's name). Otherwise it is internal, and lives at `<dir>/impl/<name>.ts`. Tests never make a file
 // public. `--fix` moves each file with `git mv` and repoints every path to it, and every relative path in it.
 //
 // An internal function with one production importer and no test is a private helper of that importer: the check
@@ -58,6 +58,10 @@ for (const file of manifests) {
   for (const match of text.matchAll(/"(\.\/[^"]+\.tsx?)"/g)) named.add(join(dirname(file), match[1]));
 }
 
+/** The folder of the package.json nearest to `dir`: `#<path>` resolves from it, by `"imports": { "#*": "./*" }`. */
+const roots = manifests.map(dirname).sort((a, b) => b.length - a.length);
+const rootOf = (dir: string) => roots.find((root) => `${dir}${sep}`.startsWith(`${root}${sep}`)) ?? top;
+
 /** The package a `pkg/sub/path` specifier names, and the sub path: the longest package name wins. */
 function packageOf(spec: string): { root: string; name: string; sub: string } | undefined {
   const names = [...packages.keys()].filter((name) => spec.startsWith(`${name}/`));
@@ -67,6 +71,8 @@ function packageOf(spec: string): { root: string; name: string; sub: string } | 
 
 /** The file a specifier resolves to, from `fromDir`, among the files found before any move. */
 function resolveSpec(fromDir: string, spec: string): string | undefined {
+  const mapped = spec.startsWith("#") ? join(rootOf(fromDir), spec.slice(1)) : undefined;
+  if (mapped) return allSet.has(mapped) ? mapped : undefined;
   const pkg = spec.startsWith(".") ? undefined : packageOf(spec);
   if (!spec.startsWith(".") && !pkg) return undefined;
   const base = pkg ? join(pkg.root, pkg.sub) : normalize(join(fromDir, spec));
@@ -149,8 +155,9 @@ for (const file of code.filter(isFunctionFile)) {
 
 const dotted = (path: string) => (path.startsWith(".") ? path : `./${path}`);
 
-/** The specifier that reaches `target` from `fromDir`, in the form `spec` had: extension, package name. */
+/** The specifier that reaches `target` from `fromDir`, in the form `spec` had: extension, package name, `#`. */
 function respell(spec: string, target: string, fromDir: string): string {
+  if (spec.startsWith("#")) return `#${relative(rootOf(fromDir), target)}`;
   const keepExt = /\.tsx?$/.test(spec);
   const pkg = spec.startsWith(".") ? undefined : packageOf(spec);
   const path = pkg ? relative(pkg.root, target) : dotted(relative(fromDir, target));

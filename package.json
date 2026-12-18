@@ -18,7 +18,8 @@
   "scripts": {
     "check:deps": "bun bin/index.ts check-deps",
     "check:folders": "bun bin/index.ts check-folder-structure",
-    "gates": "npx --yes npm-run-all --parallel check:deps check:folders typecheck lint test",
+    "check:imports": "bun bin/index.ts check-imports",
+    "gates": "npx --yes npm-run-all --parallel check:deps check:folders check:imports typecheck lint test",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "release": "./ops/release.sh",

@@ -78,6 +78,18 @@ describe("check-folder-structure", () => {
     expect(stderr).not.toContain("onlyTested.ts →");
   });
 
+  test("a # import from another folder makes a function public, and --fix respells it as #", async () => {
+    const dir = tree({
+      "package.json": { name: "app", imports: { "#*": "./*" } },
+      "server/calc/impl/total.ts": fn("total"),
+      "client/main.ts": `import { total } from "${"#"}server/calc/impl/total.ts";\n`,
+    });
+    const { stderr } = await check(dir);
+    expect(stderr).toContain("server/calc/impl/total.ts → server/calc/total.ts");
+    expect((await check(dir, "--fix")).code).toBe(0);
+    expect(readFileSync(join(dir, "client/main.ts"), "utf8")).toContain(`from "${"#"}server/calc/total.ts"`);
+  });
+
   test("--fix moves the files and repoints every path, in the form each was written", async () => {
     const dir = tree({
       "package.json": { name: "app" },
