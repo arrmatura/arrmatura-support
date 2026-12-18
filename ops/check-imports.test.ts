@@ -64,10 +64,12 @@ describe("check-imports", () => {
       "client/cml/b.ts": "",
       "client/bom/d.ts": "",
       "server/c.ts": "",
+      "bin/run.ts": `#!/usr/bin/env bun\n${imp("./c")}`,
+      "bin/c.ts": "",
     });
     const { code, stdout } = await check(dir);
     expect(code).toBe(0);
-    expect(stdout).toContain("every relative import stays in its top folder");
+    expect(stdout).toContain("every relative import names a file in its top folder");
   });
 
   test("fails on a relative import that leaves its top folder, and --fix rewrites it with the map", async () => {
@@ -99,6 +101,24 @@ describe("check-imports", () => {
     const { code, stderr } = await check(dir, "--fix");
     expect(code).toBe(1);
     expect(stderr).toContain("client/index.cml.ts:1 #cml/Gone.xml (names no file)");
+  });
+
+  test("fails on a relative import that names no file, and reads a path with a query without it", async () => {
+    const dir = tree({
+      "package.json": { name: "app", imports: MAP },
+      "client/a.ts": `${imp("./gone") + imp("../server/moved") + imp("./b.css?raw") + imp("./lost.css?raw")}const fixture = 'import "./fixture";';
+// import "./comment";
+`,
+      "client/b.css": "",
+    });
+    const { code, stderr } = await check(dir, "--fix");
+    expect(code).toBe(1);
+    expect(stderr).toContain("client/a.ts:1 ./gone (names no file)");
+    expect(stderr).toContain("client/a.ts:2 ../server/moved (names no file)");
+    expect(stderr).not.toContain("client/a.ts:3");
+    expect(stderr).toContain("client/a.ts:4 ./lost.css?raw (names no file)");
+    expect(stderr).not.toContain("fixture");
+    expect(stderr).not.toContain("comment");
   });
 
   test("fails on a relative import that leaves its package, which --fix cannot rewrite", async () => {
