@@ -108,6 +108,17 @@ describe("check-imports", () => {
     expect(stderr).toContain("functions/index.ts:1 ../server/api (leaves the package: import it by name)");
   });
 
+  test("fails on a relative import into node_modules, which --fix cannot rewrite", async () => {
+    const dir = tree({
+      "package.json": { name: "app" },
+      "node_modules/lib/core.js": "",
+      "client/a.ts": imp("../node_modules/lib/core.js"),
+    });
+    const { code, stderr } = await check(dir, "--fix");
+    expect(code).toBe(1);
+    expect(stderr).toContain("client/a.ts:1 ../node_modules/lib/core.js (leaves the package: import it by name)");
+  });
+
   test("fails on an imports map other than #*, and --fix replaces it", async () => {
     const dir = tree({
       "package.json": { name: "app", imports: { "#utils": "./utils/index.ts" } },

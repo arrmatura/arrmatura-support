@@ -5,8 +5,8 @@
 //
 // Inside a top folder (`client/`, `server/`) code imports by relative path; across them by `#<path>`, through
 // the package's `"imports": { "#*": "./*" }` map, the exact file with its extension (`#server/actions/index.ts`).
-// A relative import that leaves its package (`../../libs/x`, `../node_modules/x`) fails: import the package by
-// name. A `#` import must name an existing file, since a `declare module "*.xml"` hides a wrong one from tsc.
+// A relative import that leaves its package or enters `node_modules` (`../../libs/x`, `../node_modules/x`) fails:
+// import the package by name. A `#` import must name an existing file, since a `declare module "*.xml"` hides a wrong one from tsc.
 // A relative path that names no file is not checked: a test fixture, or a file the codegen has yet to write.
 // `--fix` rewrites each leaving import to its `#` form and sets the map in the package.json.
 
@@ -55,7 +55,7 @@ for (const file of files.filter((path) => SOURCE.test(path))) {
     const ending = ENDINGS.find((end) => isFile(base + end));
     if (ending === undefined) return whole;
     const target = posix.relative(root, base + ending);
-    if (target.startsWith("../")) {
+    if (target.startsWith("../") || target.split("/").includes("node_modules")) {
       findings.push({ ...at, why: "leaves the package: import it by name" });
       return whole;
     }
