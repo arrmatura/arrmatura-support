@@ -1,7 +1,7 @@
 language js
 
 // 🔒 A file exports at most one function, and its name is the file's (`parseItem.ts` exports `parseItem`): the
-// Code Folder structure of the `arrmatura-web` skill (`code-folders.md`). Classes, constants, types, the barrel and
+// Code Folder structure of the `arrmatura-ts` skill (`code-folders.md`). Classes, constants, types, the barrel and
 // rails files (`index`, `consts`, `functions`, `components`, `registry`, `main`) and tests are exempt.
 // `warn` until every project is clean; then `error`.
 or {
