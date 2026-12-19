@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { runOp } from "./impl/runOp.ts";
 import { tempTree } from "./impl/tempTree.ts";
 
@@ -35,6 +37,31 @@ describe("check-deps", () => {
     const { code, stderr } = await checkDeps(dir);
     expect(code).toBe(1);
     expect(stderr).toContain("packages/web: arrmatura (src/a.ts)");
+    expect(stderr).not.toContain("ultimus");
+  });
+
+  test("fails on a listed library installed as a copy, not a link", async () => {
+    const dir = tempTree({
+      "package.json": { name: "app", devDependencies: { ultimus: "*", arrmatura: "*" } },
+      "node_modules/ultimus/package.json": { name: "ultimus" },
+    });
+    mkdirSync(join(dir, "elsewhere"));
+    symlinkSync(join(dir, "elsewhere"), join(dir, "node_modules/arrmatura"));
+    const { code, stderr } = await checkDeps(dir);
+    expect(code).toBe(1);
+    expect(stderr).toContain(".: ultimus");
+    expect(stderr).not.toContain("arrmatura");
+  });
+
+  test("fails on a lock key of a library the package does not list", async () => {
+    const lock = { packages: { "": {}, "../libs/ultimus": {}, "../libs/arrmatura": {}, "node_modules/zod": {} } };
+    const dir = tempTree({
+      "package.json": { name: "app", devDependencies: { ultimus: "file://../libs/ultimus" } },
+      "package-lock.json": lock,
+    });
+    const { code, stderr } = await checkDeps(dir);
+    expect(code).toBe(1);
+    expect(stderr).toContain(".: ../libs/arrmatura");
     expect(stderr).not.toContain("ultimus");
   });
 });

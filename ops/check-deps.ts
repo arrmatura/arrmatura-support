@@ -8,8 +8,12 @@
 // A file belongs to its nearest package.json. A package counts as listing what it names in `dependencies`,
 // `devDependencies` or `peerDependencies`, and what every package around it does: a workspace package
 // sees its root's. A library run from `node_modules/<lib>/` in an npm script counts as an import.
+//
+// It also fails when a listed library sits in node_modules as a copy, not a link to its checkout (`npm install`
+// put a published copy there: run `npm run postinstall`), and when a package-lock.json key `../libs/<lib>` names
+// a library no package lists (a dropped `file:` dependency: drop the key, then `npm install`).
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,9 +57,13 @@ const use = (pkgDir: string, lib: string, where: string) => {
   uses.set(pkgDir, libsUsed);
 };
 
+/** Every package under `top`. */
+const packages: string[] = [];
+
 function walk(dir: string, pkgDir: string) {
   const pkg = readPackage(dir);
   const owner = pkg ? dir : pkgDir;
+  if (pkg) packages.push(dir);
   for (const match of JSON.stringify(pkg?.scripts ?? {}).matchAll(SCRIPT_PATH)) use(owner, match[1], "package.json");
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (SKIP.has(entry.name)) continue;
@@ -74,12 +82,48 @@ const missing = [...uses].flatMap(([pkgDir, libsUsed]) => {
   return [...libsUsed].filter(([lib]) => !have.has(lib)).map(([lib, where]) => ({ pkgDir, lib, where }));
 });
 
+const copies = packages.flatMap((pkgDir) =>
+  [...listed(pkgDir)]
+    .filter((lib) => libs.includes(lib))
+    .filter(
+      (lib) => lstatSync(join(pkgDir, "node_modules", lib), { throwIfNoEntry: false })?.isSymbolicLink() === false
+    )
+    .map((lib) => ({ pkgDir, lib }))
+);
+
+const LOCK_KEY = /^(?:\.\.\/)+libs\/([^/]+)$/;
+const orphans = packages.flatMap((pkgDir) => {
+  const file = join(pkgDir, "package-lock.json");
+  if (!existsSync(file)) return [];
+  const lock: { packages?: Record<string, unknown> } = JSON.parse(readFileSync(file, "utf8"));
+  const have = new Set(packages.filter((dir) => dir.startsWith(pkgDir)).flatMap((dir) => [...listed(dir)]));
+  return Object.keys(lock.packages ?? {})
+    .filter((key) => {
+      const lib = LOCK_KEY.exec(key)?.[1];
+      return lib !== undefined && !have.has(lib);
+    })
+    .map((key) => ({ pkgDir, key }));
+});
+
+const at = (pkgDir: string) => relative(top, pkgDir) || ".";
 if (missing.length) {
   console.error(`❌ check-deps: ${missing.length} library import(s) not listed in package.json:`);
-  for (const { pkgDir, lib, where } of missing) {
-    console.error(`   ${relative(top, pkgDir) || "."}: ${lib} (${where})`);
-  }
-  process.exit(1);
+  for (const { pkgDir, lib, where } of missing) console.error(`   ${at(pkgDir)}: ${lib} (${where})`);
 }
+if (copies.length) {
+  console.error(
+    `❌ check-deps: ${copies.length} library(s) in node_modules are copies, not links: run npm run postinstall`
+  );
+  for (const { pkgDir, lib } of copies) console.error(`   ${at(pkgDir)}: ${lib}`);
+}
+if (orphans.length) {
+  console.error(
+    `❌ check-deps: ${orphans.length} package-lock.json key(s) name an unlisted library: drop them, then npm install`
+  );
+  for (const { pkgDir, key } of orphans) console.error(`   ${at(pkgDir)}: ${key}`);
+}
+if (missing.length || copies.length || orphans.length) process.exit(1);
 
-console.log(`✅ check-deps: every library import is listed (${uses.size} package(s) import libraries)`);
+console.log(
+  `✅ check-deps: every library import is listed, linked and locked (${uses.size} package(s) import libraries)`
+);
