@@ -92,6 +92,18 @@ describe("check-folder-structure", () => {
     expect((await check(dir)).code).toBe(0);
   });
 
+  test("--fix moves an untracked file too", async () => {
+    const dir = tempTree({
+      "package.json": { name: "app" },
+      "src/index.ts": `export * from "./impl/pub.ts";\n`,
+      "src/impl/pub.ts": fn("pub"),
+    });
+    Bun.spawnSync(["git", "init", "-q"], { cwd: dir });
+    expect((await check(dir, "--fix")).code).toBe(0);
+    expect(existsSync(join(dir, "src/pub.ts"))).toBe(true);
+    expect(readFileSync(join(dir, "src/index.ts"), "utf8")).toContain(`from "./pub.ts"`);
+  });
+
   test("warns on a function file nothing imports, and leaves it in place", async () => {
     const dir = tree({ "package.json": { name: "app" }, "src/lonely.ts": fn("lonely") });
     const { code, stderr } = await check(dir);

@@ -7,13 +7,14 @@
 // A function file exports one function named after the file. It is public, and lives at `<dir>/<name>.ts`, when
 // `<dir>/index.ts` imports it, a package.json names it, or code outside `<dir>` imports it (by relative path, `#`
 // path or a package's name). Otherwise it is internal, and lives at `<dir>/impl/<name>.ts`. Tests never make a file
-// public. `--fix` moves each file with `git mv` and repoints every path to it, and every relative path in it.
+// public. `--fix` moves each file with `git mv` (an untracked one as is) and repoints every path to it, and every
+// relative path in it.
 //
 // An internal function with one production importer and no test is a private helper of that importer: the check
 // fails and names the file to inline it into. `functions.ts` counts as many callers, since templates call what it
 // re-exports.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -188,8 +189,9 @@ function fix() {
   const edits = new Map(code.map((file) => [file, rewrite(file)]));
   for (const [from, to] of moves) {
     mkdirSync(dirname(to), { recursive: true });
-    const git = Bun.spawnSync(["git", "mv", "-k", from, to], { cwd: top });
-    if (git.exitCode !== 0 || existsSync(from)) throw new Error(`git mv failed: ${relative(top, from)}`);
+    Bun.spawnSync(["git", "mv", "-k", from, to], { cwd: top });
+    // `git mv -k` skips a file git does not track: move it as is.
+    if (existsSync(from)) renameSync(from, to);
   }
   for (const [file, text] of edits) {
     const path = moves.get(file) ?? file;
