@@ -230,13 +230,30 @@ const byTitle = (entries: Entry[]) => entries.sort((a, b) => a.name.localeCompar
 const section = (title: string, blurb: string, entries: Entry[]) =>
   [`### ${title}`, "", blurb, "", ...byTitle(entries), ""].join("\n");
 
+/** One export in the JSON index: its signature (the name, with the parameter list of a function) and its module. */
+export type IndexEntry = {
+  name: string;
+  kind: Entry["kind"];
+  signature: string;
+  doc: string;
+  module: string;
+  file: string;
+};
+
 /**
  * The index of exports of the lib at `root`, titled after its package name, whose import example names `example`;
- * with the counts it reports.
+ * with the counts it reports, and as `json` the same exports for a tool to read. A file right in `src/` belongs to one
+ * module named after the package, its blurb the package's `description`.
  */
-export function exportsIndex(root: string, example: string[]): { text: string; exports: number; modules: number } {
+export function exportsIndex(
+  root: string,
+  example: string[]
+): { text: string; exports: number; modules: number; json: { package: string; exports: IndexEntry[] } } {
   const src = join(root, "src");
-  const { name } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { name: string };
+  const { name, description = "" } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    name: string;
+    description?: string;
+  };
   const title = name[0].toUpperCase() + name.slice(1);
 
   const surface = publicSurface(join(root, "index.ts"));
@@ -244,7 +261,10 @@ export function exportsIndex(root: string, example: string[]): { text: string; e
   const byName = new Map<string, Entry>();
   for (const entry of all) if (!byName.has(entry.name)) byName.set(entry.name, entry);
 
-  const moduleOf = (file: string) => file.replace(/^src\//, "").split("/")[0];
+  const moduleOf = (file: string) => {
+    const path = file.replace(/^src\//, "");
+    return path.includes("/") ? path.split("/")[0] : "";
+  };
   const grouped = new Map<string, Entry[]>();
   for (const entry of byName.values()) {
     const key = entry.file.endsWith("types.ts") ? "types" : moduleOf(entry.file);
@@ -253,7 +273,7 @@ export function exportsIndex(root: string, example: string[]): { text: string; e
 
   const modules = [...grouped.keys()]
     .filter((key) => key !== "types")
-    .map((dir) => moduleDoc(src, dir))
+    .map((dir) => (dir ? moduleDoc(src, dir) : { dir, title, blurb: description }))
     .sort((a, b) => a.title.localeCompare(b.title));
   const toc = modules.map(({ title }) => `- [${title}](#${title.toLowerCase()})`).join("\n");
   const body = modules.map(({ dir, title, blurb }) => section(title, blurb, grouped.get(dir) ?? [])).join("\n");
@@ -287,5 +307,19 @@ ${byTitle(grouped.get("types") ?? []).join("\n")}
 
 _${byName.size} exports across ${modules.length} modules._
 `;
-  return { text, exports: byName.size, modules: modules.length };
+  const titleOf = new Map([...modules.map(({ dir, title }) => [dir, title] as const), ["types", "Types"]]);
+  const json = {
+    package: name,
+    exports: [...grouped].flatMap(([dir, entries]) =>
+      entries.map(({ name, kind, params, doc, file }) => ({
+        name,
+        kind,
+        signature: kind === "fn" ? `${name}${params}` : name,
+        doc,
+        module: titleOf.get(dir) ?? dir,
+        file,
+      }))
+    ),
+  };
+  return { text, exports: byName.size, modules: modules.length, json };
 }

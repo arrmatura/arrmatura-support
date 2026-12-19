@@ -19,7 +19,7 @@ const lib = (code: string): string => {
 };
 
 describe("exportsIndex", () => {
-  const { text, exports, modules } = exportsIndex(
+  const { text, exports, modules, json } = exportsIndex(
     lib(`/**
  * Runs a task, e.g. a fetch, then waits.
  *
@@ -50,5 +50,33 @@ export type Name = string;
 
   it("drops a closing `*/` from a one-line block", () => {
     expect(text).toContain("- `Name` _(type)_ — One line, closed on its own line\n");
+  });
+
+  it("gives the same exports as JSON, each with its signature and module", () => {
+    expect(json.package).toBe("demo");
+    expect(json.exports.find((entry) => entry.name === "run")).toEqual({
+      name: "run",
+      kind: "fn",
+      signature: "run(task, onDone)",
+      doc: "Runs a task, e.g. a fetch, then waits",
+      module: "Alpha",
+      file: "src/a/a.ts",
+    });
+  });
+});
+
+describe("exportsIndex of a flat src/", () => {
+  const root = mkdtempSync(join(tmpdir(), "index-jsdoc-flat-"));
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "flat", description: "Flat helpers." }));
+  writeFileSync(join(root, "index.ts"), 'export { ago } from "./src/ago";\n');
+  writeFileSync(join(root, "src/ago.ts"), "/** Time since a moment. */\nexport const ago = (at: number) => at;\n");
+  const { text, json } = exportsIndex(root, ["ago"]);
+
+  it("puts the files right in src/ in one module named after the package", () => {
+    expect(text).toContain("### Flat\n\nFlat helpers.\n\n- `ago(at)` — Time since a moment\n");
+    expect(json.exports).toEqual([
+      { name: "ago", kind: "fn", signature: "ago(at)", doc: "Time since a moment", module: "Flat", file: "src/ago.ts" },
+    ]);
   });
 });
