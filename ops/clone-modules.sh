@@ -21,6 +21,7 @@ arrmatura/arrmatura-books
 arrmatura/arrmatura-brain
 arrmatura/arrmatura-host
 arrmatura/arrmatura-markdown
+arrmatura/arrmatura-mcp
 arrmatura/arrmatura-meta
 arrmatura/vibetron
 arrmatura/arrmatura-web
