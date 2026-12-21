@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "arrmatura": "github:arrmatura/arrmatura#semver:^7.0.1",
+    "arrmatura": "github:arrmatura/arrmatura#semver:^8.0.0",
     "typescript": "^7.1.2",
     "ultimus": "github:arrmatura/ultimus#semver:^2.4.0"
   },
