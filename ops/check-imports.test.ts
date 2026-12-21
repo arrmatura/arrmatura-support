@@ -114,6 +114,21 @@ describe("check-imports", () => {
     expect(stderr).toContain("functions/index.ts:1 ../server/api (leaves the package: import it by name)");
   });
 
+  test("lets a --tooling package import its enclosing package by path, and nothing beyond it", async () => {
+    const dir = tree({
+      "app/package.json": { name: "app", imports: MAP },
+      "app/shared/model.ts": "",
+      "app/seed/package.json": { name: "seed" },
+      "app/seed/scripts/a.ts": imp("../../shared/model.ts"),
+      "app/seed/scripts/b.ts": imp("../../../libs/x.ts"),
+      "libs/x.ts": "",
+    });
+    const { code, stderr } = await check(join(dir, "app"), "--tooling", "seed");
+    expect(code).toBe(1);
+    expect(stderr).not.toContain("seed/scripts/a.ts");
+    expect(stderr).toContain("seed/scripts/b.ts:1 ../../../libs/x.ts (leaves the package: import it by name)");
+  });
+
   test("fails on a relative import into node_modules, which --fix cannot rewrite", async () => {
     const dir = tree({
       "package.json": { name: "app" },

@@ -6,7 +6,9 @@
 // Inside a top folder (`client/`, `server/`) code imports by relative path; across them by `#<path>`, through
 // the package's `"imports": { "#*": "./*" }` map, the exact file with its extension (`#server/actions/index.ts`).
 // A relative import that leaves its package or enters `node_modules` (`../../libs/x`, `../node_modules/x`) fails:
-// import the package by name. A `#` or relative import must name an existing file, since a `declare module "*.xml"`
+// import the package by name. A nested tooling package that runs only in place, never shipped alone
+// (`check-imports --tooling seed`), may import its enclosing package by relative path, since `#` cannot reach up.
+// A `#` or relative import must name an existing file, since a `declare module "*.xml"`
 // hides a wrong one from tsc, and a moved file breaks the relative imports inside it. Bun's parser tells a real relative
 // import from one in a string (a test fixture, a generator's template) or a comment; a type-only import is tsc's to check.
 // A query (`?raw`) is not part of the path, and a specifier with one keeps its relative form.
@@ -25,7 +27,10 @@ const SPECIFIER = /(\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|\.mock\s*\(\s*
 const ENDINGS = ["", ".ts", ".tsx", ".js", ".mjs", ".jsx", ".json", "/index.ts", "/index.tsx", "/index.js"];
 const MAP = { "#*": "./*" };
 
-const { values } = parseArgs({ options: { fix: { type: "boolean" } } });
+const { values } = parseArgs({
+  options: { fix: { type: "boolean" }, tooling: { type: "string", multiple: true } },
+});
+const tooling = new Set((values.tooling ?? []).map((dir) => posix.normalize(dir)));
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 /** The specifiers of the real imports in `text`, as Bun's parser sees them. */
@@ -69,7 +74,8 @@ for (const file of files.filter((path) => SOURCE.test(path))) {
     }
     if (!spec.startsWith("../") || query !== undefined) return whole;
     const target = posix.relative(root, base + ending);
-    if (target.startsWith("../") || target.split("/").includes("node_modules")) {
+    const enclosed = tooling.has(root) && !(base + ending).startsWith("../");
+    if ((target.startsWith("../") && !enclosed) || target.split("/").includes("node_modules")) {
       findings.push({ ...at, why: "leaves the package: import it by name" });
       return whole;
     }
