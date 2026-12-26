@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // `arrmatura-support check-deps` fails when a package under the current directory imports a library of the libs
-// folder (the one holding arrmatura-support, ~/Projects/libs) that it does not list. Such an import builds only on a
+// folder (the one holding arrmatura-support) that it does not list. Such an import builds only on a
 // stale link in node_modules: the next `npm install` prunes it, and the build fails with `Could not resolve`.
 //
 //   "check:deps": "arrmatura-support check-deps"

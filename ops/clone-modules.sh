@@ -2,7 +2,7 @@
 #
 # Usage: arrmatura-support clone-modules
 #
-# Clones the library checkouts missing from the libs folder (the one holding arrmatura-support, ~/Projects/libs).
+# Clones the library checkouts missing from the libs folder (the one holding arrmatura-support).
 # The list is hardcoded: add a line when a new library appears. Existing checkouts are left untouched.
 
 set -eu

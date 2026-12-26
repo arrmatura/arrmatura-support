@@ -3,7 +3,7 @@
 # Usage: <path-to>/arrmatura-support/ops/link-modules.sh
 #
 # First clones the library checkouts missing from the libs folder (clone-modules.sh).
-# Then links the library checkouts of the libs folder (the one holding arrmatura-support, ~/Projects/libs) into
+# Then links the library checkouts of the libs folder (the one holding arrmatura-support) into
 # ./node_modules of the current directory, so the project builds and runs against library source:
 # tsc, esbuild, bun test and Tailwind read each package's `exports` map from there. A library is a
 # folder with a package.json; only those named in the current directory's package.json

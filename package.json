@@ -2,7 +2,7 @@
   "name": "arrmatura-support",
   "version": "2.0.0",
   "private": true,
-  "description": "Infrastructure utilities shared by the sibling projects in ~/Projects: scripts, and bun test helpers at arrmatura-support/testing",
+  "description": "Infrastructure utilities shared by the sibling projects of the workspace: scripts, and bun test helpers at arrmatura-support/testing",
   "type": "module",
   "exports": {
     ".": {

@@ -1,6 +1,6 @@
 # configs
 
-`arrmatura-support/configs` holds the base `tsconfig` and Biome configs that the projects in `~/Projects` share. It was the lib `arrmatura-configs` until 2026-12-11.
+`arrmatura-support/configs` holds the base `tsconfig` and Biome configs that the projects of the workspace share. It was the lib `arrmatura-configs` until 2026-12-11.
 
 ## Use
 
