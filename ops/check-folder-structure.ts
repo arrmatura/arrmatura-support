@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // `arrmatura-support check-folder-structure [--fix]` fails when a function file sits off its home, by the
-// Code Folder structure of the `arrmatura:ts` skill (`../../plugins/arrmatura/plugin/skills/ts/docs/code-folders.md`):
+// Code Folder structure (`docs/code-folders.md`):
 //
 //   "check:folders": "arrmatura-support check-folder-structure"
 //
