@@ -60,6 +60,7 @@ Shared scripts for the sibling projects of the workspace. An npm script calls on
 | `index-jsdoc.ts <out.md> <name>…` | Write a lib's index of exports: every symbol reachable from `index.ts`, grouped by the `@module` of its `src/<dir>/index.ts`, with its parameters and the first sentence of its JSDoc. The names make the import example. ultimus and arrmatura run it as `build:index`, gated by `check-fresh`. |
 | `index-docs.ts [dir] [--watch]` | Write `www/index.json`, the jsDelivr-shaped tree of the non-ignored files under `dir` (default `docs`) for a books site. |
 | `sitemap.ts <siteUrl> [dir]` | Write `www/sitemap.xml` of a books site: one `<url>` per markdown page of the `index-docs` tree, `<lastmod>` its last commit date. |
+| `build-snippet.ts <file.xml> [out.html] [--css=<file>]` | Build one CML file, and the `.ts` beside it with its launch options, into one self-contained HTML page. It runs in the project whose stylesheet (default: `index.css`), icon font and `arrmatura-web` the page takes. |
 | `upload.ts <file> [url] [token]` | POST a `{ store: rows[] }` JSON bundle as `upsertBatch` actions of 500 rows (`TARGET_URL`, `TOKEN`); a failed batch stops the upload and exits 1. |
 | `release.sh [patch\|minor\|major\|<version>]` | Release the current package as a GitHub dependency: from a clean `main` in step with `origin`, run `gates`, bump `version` (default `patch`), commit, tag `v<version>`, push both. arrmatura-support's own `npm run release` runs it. |
 
