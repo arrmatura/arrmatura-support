@@ -30,24 +30,30 @@ const VIOLATIONS: Record<string, Record<string, string | object>> = {
   "check-paths": { "docs/a.md": WORKSPACE },
   "check-app-root": { "www/index.html": '<body></body><script src="/dist/index.js" type="module"></script>' },
   "check-service-signatures": { "client/CartService.ts": "export class CartService extends Object {}\n" },
+  "check-template-refs": {
+    "src/Cart.ts": "export class Cart {}\n",
+    "src/Cart.xml": '<Component id="Cart"><Signature kind="service" /></Component>',
+    "src/index.ts": 'export { Cart } from "./Cart";\n',
+    "cml/App.xml": '<Component id="App"><Cart Ref="cart" />{@cart.items}</Component>',
+  },
 };
 
 describe("check", () => {
   test("passes a project with no violation", async () => {
     const { code, stdout } = await check({ "package.json": PKG, "src/index.ts": "export const x = 1;\n" });
-    expect(stdout).toContain("all 6 shared gates pass");
+    expect(stdout).toContain("all 7 shared gates pass");
     expect(code).toBe(0);
   });
 
   test.each(Object.keys(VIOLATIONS))("fails on a violation of %s alone", async (gate) => {
     const { code, stderr } = await check({ "package.json": PKG, ...VIOLATIONS[gate] });
-    expect(stderr).toContain(`1 of 6 shared gates failed: ${gate}\n`);
+    expect(stderr).toContain(`1 of 7 shared gates failed: ${gate}\n`);
     expect(code).toBe(1);
   });
 
   test("runs every gate when one fails", async () => {
     const files = { "package.json": PKG, ...VIOLATIONS["check-paths"], ...VIOLATIONS["check-app-root"] };
-    expect((await check(files)).stderr).toContain("2 of 6 shared gates failed: check-paths, check-app-root\n");
+    expect((await check(files)).stderr).toContain("2 of 7 shared gates failed: check-paths, check-app-root\n");
   });
 
   test("--except leaves a file out of check-paths, --tooling lets a package import its project", async () => {

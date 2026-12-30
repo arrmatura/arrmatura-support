@@ -24,6 +24,7 @@ const GATES = [
   ["check-paths.sh", ...except.map((path) => `:!${path}`)],
   ["check-app-root.ts"],
   ["check-service-signatures.ts"],
+  ["check-template-refs.ts"],
 ];
 
 const results = await Promise.all(GATES.map(([script, ...args]) => runGate(script, args)));

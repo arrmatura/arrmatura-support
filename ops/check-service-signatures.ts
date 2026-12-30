@@ -15,9 +15,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { listFiles } from "./impl/listFiles.ts";
+import { signedOf } from "./impl/signedOf.ts";
 
-const SERVICE_STUB = /<Signature\b[^>]*\bkind="service"/;
-const SIGNED = /<(Method|Prop|State)\s[^>]*?\bid="([^"]+)"/g;
 const SERVICE_FILE = /(^|\/)(\w+Service)\.ts$/;
 const SKIPPED = /^server\/|(^|\/)(node_modules|dist|test)\/|\.test\.ts$/;
 /** A class member's modifiers and name, at the class body's indent. */
@@ -38,13 +37,16 @@ console.log("✅ check-service-signatures: every service stub signs its class");
 
 /** How the service of `file`, a stub or a class, drifts: one line per finding, `[]` when it does not. */
 async function driftOf(file: string, text: string): Promise<string[]> {
-  if (file.endsWith(".xml")) return SERVICE_STUB.test(text) ? stubDriftOf(file, text) : [];
+  if (file.endsWith(".xml")) {
+    const signed = signedOf(text);
+    return signed ? stubDriftOf(file, signed) : [];
+  }
   const name = SERVICE_FILE.exec(file)?.[2];
   if (!name || texts.has(file.replace(/\.ts$/, ".xml"))) return [];
   return new RegExp(`(?<!abstract )class ${name} extends`).test(text) ? [`${file}: no signature stub ${name}.xml`] : [];
 }
 
-async function stubDriftOf(file: string, stub: string): Promise<string[]> {
+async function stubDriftOf(file: string, signed: { tag: string; id: string }[]): Promise<string[]> {
   const name = file.replace(/^.*\//, "").replace(/\.xml$/, "");
   const source = file.replace(/\.xml$/, ".ts");
   const code = texts.get(source);
@@ -59,10 +61,6 @@ async function stubDriftOf(file: string, stub: string): Promise<string[]> {
   const type = module[name] as (new () => object) | undefined;
   if (typeof type !== "function") return [`${source}: exports no class ${name}`];
 
-  const signed = [...stub.matchAll(SIGNED)].map(([, tag, id]) => ({
-    tag,
-    id: id.replaceAll("&lt;", "<").replaceAll("&gt;", ">"),
-  }));
   const own = methodsOf(type, code);
   const isSigned = (method: string) => signed.some(({ tag, id }) => (tag === "State" ? getterOf(id) : id) === method);
   const unsigned = own.filter((method) => !isSigned(method));
@@ -92,12 +90,13 @@ function methodsOf(type: { prototype: object }, code: string): string[] {
 }
 
 /**
- * The names a class and its bases can hold state under; `all<>` stands for each name an `all${store}` template makes.
+ * The names a class and its bases can hold state under; `all<>` stands for each name an `all${store}` template makes,
+ * and `<>` for any name, of a class that answers `__getStateProperty`.
  * A class prints as the code that runs, so no comment or type counts; the `declare`d fields that drops come from the
  * project's source.
  */
 function namesOf(type: new () => object): Set<string> {
-  const names = new Set<string>();
+  const names = new Set<string>("__getStateProperty" in type.prototype ? ["<>"] : []);
   const add = (text: string, pattern: RegExp) => {
     for (const [, name = "", dependencies = ""] of text.matchAll(pattern)) {
       for (const each of [name, ...dependencies.split(",")]) names.add(each.trim());

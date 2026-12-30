@@ -100,6 +100,15 @@ describe("check-service-signatures", () => {
     expect(run(dir).out).toContain("src/CartService.xml: unsigned getTotal, onPay");
   });
 
+  test("takes `<key>` from a class that answers any name, and from no other", () => {
+    const open = "export class Store {\n  __getStateProperty(name: string) { return name; }\n}\n";
+    const files = { "src/Store.xml": stub("Store", "x").replace('Method id="x"', 'State id="&lt;key&gt;"') };
+    const index = { "src/index.ts": 'export { Store } from "./Store";\n' };
+    expect(run(repo({ ...files, ...index, "src/Store.ts": open }))).toMatchObject({ exitCode: 0 });
+    const closed = repo({ ...files, ...index, "src/Store.ts": "export class Store {}\n" });
+    expect(run(closed).out).toContain("src/Store.xml: signs <key>, which Store lacks");
+  });
+
   test("fails on a signed prop or state neither the class nor a base has", () => {
     const signed = (...ids: string[]) =>
       stub("CartService").replace(
