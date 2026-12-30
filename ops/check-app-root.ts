@@ -1,9 +1,7 @@
 /// <reference types="node" />
 // `arrmatura-support check-app-root` fails when a page of `www/` that loads the app's bundle (`dist/index.js`) has
 // no `id="app"` element. Without one, `launchWebApp` mounts the app on `<body>`, beside the element the vibe DevTools
-// mount in, and the drawer flashes on each reload. A gate runs it:
-//
-//   "check:root": "arrmatura-support check-app-root"
+// mount in, and the drawer flashes on each reload. It is one of the shared gates that `check` runs.
 
 import { globSync, readFileSync } from "node:fs";
 

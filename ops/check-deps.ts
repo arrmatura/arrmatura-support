@@ -2,8 +2,7 @@
 // `arrmatura-support check-deps` fails when a package under the current directory imports a library of the libs
 // folder (the one holding arrmatura-support) that it does not list. Such an import builds only on a
 // stale link in node_modules: the next `npm install` prunes it, and the build fails with `Could not resolve`.
-//
-//   "check:deps": "arrmatura-support check-deps"
+// It is one of the shared gates that `check` runs.
 //
 // A file belongs to its nearest package.json. A package counts as listing what it names in `dependencies`,
 // `devDependencies` or `peerDependencies`, and what every package around it does: a workspace package

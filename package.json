@@ -16,11 +16,8 @@
     "arrmatura-support": "bin/index.ts"
   },
   "scripts": {
-    "check:deps": "bun bin/index.ts check-deps",
-    "check:folders": "bun bin/index.ts check-folder-structure",
-    "check:imports": "bun bin/index.ts check-imports",
-    "check:paths": "bun bin/index.ts check-paths",
-    "gates": "npx --yes npm-run-all --parallel check:deps check:folders check:imports check:paths typecheck lint test",
+    "check:shared": "bun bin/index.ts check",
+    "gates": "npx --yes npm-run-all --parallel check:shared typecheck lint test",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "release": "./ops/release.sh",

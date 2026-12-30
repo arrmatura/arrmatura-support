@@ -1,7 +1,6 @@
 /// <reference types="node" />
-// `arrmatura-support check-imports [--fix]` fails when a relative import leaves its top folder:
-//
-//   "check:imports": "arrmatura-support check-imports"
+// `arrmatura-support check-imports [--fix]` fails when a relative import leaves its top folder.
+// It is one of the shared gates that `check` runs.
 //
 // Inside a top folder (`client/`, `server/`) code imports by relative path; across them by `#<path>`, through
 // the package's `"imports": { "#*": "./*" }` map, the exact file with its extension (`#server/actions/index.ts`).

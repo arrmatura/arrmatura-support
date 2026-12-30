@@ -1,8 +1,7 @@
 /// <reference types="node" />
 // `arrmatura-support check-folder-structure [--fix]` fails when a function file sits off its home, by the
-// Code Folder structure (`docs/code-folders.md`):
-//
-//   "check:folders": "arrmatura-support check-folder-structure"
+// Code Folder structure (`docs/code-folders.md`).
+// It is one of the shared gates that `check` runs.
 //
 // A function file exports one function named after the file. It is public, and lives at `<dir>/<name>.ts`, when
 // `<dir>/index.ts` imports it, a package.json names it, or code outside `<dir>` imports it (by relative path, `#`

@@ -1,6 +1,6 @@
 ---
 title: "Code Folder Structure"
-description: "One home per kind of code in a folder: public and internal functions, constants, schemas, types and tests, and the check:folders gate that enforces it."
+description: "One home per kind of code in a folder: public and internal functions, constants, schemas, types and tests, and the check-folder-structure gate that enforces it."
 keywords: [arrmatura, code-folders, impl, consts, schema, types, check-folders]
 ---
 
@@ -21,7 +21,7 @@ The Code Folder structure gives each kind of code one home in its folder `<dir>`
   - The Biome rule `functionNamedAfterFile` of `arrmatura-support/configs` flags a function that breaks it.
 - A function file holds that one function, named after it: `export function <name>()` or `export const <name> = (…) =>`. This wins over any other layout rule: a project's CLAUDE.md, a skill, a package convention.
 - A function goes public or internal → its file moves in the same change, and every import follows.
-  - `check:folders` (`arrmatura-support check-folder-structure`) checks the two function rows in every project's `gates`; `--fix` moves the files and repoints every relative path and package-name import.
+  - `arrmatura-support check-folder-structure` checks the two function rows, as part of `check:shared` in every project's `gates`; `--fix` moves the files and repoints every relative path and package-name import.
   - ⚠️ `--fix` cannot see a path joined from `import.meta.dirname` (it lists the moved files that build one) or a test that asserts the layout. Check both, then run `lint:fix` and the gates.
   - ⚠️ `--fix` moves with `git mv`, so it fails on a new, untracked file: `git add` it first.
   - A sibling folder (`src/services/`) is outside `<dir>/impl/`'s reach: a function it imports lives in `<dir>/`.
