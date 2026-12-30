@@ -5,9 +5,16 @@ import { tempTree } from "./impl/tempTree.ts";
 
 const SCRIPT = `${import.meta.dir}/check-service-signatures.ts`;
 
-/** Runs the check in `cwd` on `arg`: its exit code and its output. */
-function run(cwd: string, arg: string) {
-  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, SCRIPT, arg], { cwd });
+/** A new git repo of `files`: the check reads the files git knows. */
+function repo(files: Record<string, string>) {
+  const cwd = tempTree(files);
+  Bun.spawnSync(["git", "init", "-q"], { cwd });
+  return cwd;
+}
+
+/** Runs the check in `cwd`: its exit code and its output. */
+function run(cwd: string) {
+  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, SCRIPT], { cwd });
   return { exitCode, out: `${stdout}${stderr}` };
 }
 
@@ -18,7 +25,7 @@ const stub = (name: string, ...methods: string[]) =>
 
 describe("check-service-signatures", () => {
   test("passes stubs that sign exactly their class's own public methods", () => {
-    const dir = tempTree({
+    const dir = repo({
       "src/CartService.ts":
         "export class CartService {\n  #x = 1;\n  __init() {}\n  get total() { return 1; }\n  add() {}\n  async clear() {}\n}\n",
       "src/CartService.xml": stub("CartService", "add", "clear"),
@@ -26,23 +33,22 @@ describe("check-service-signatures", () => {
       "src/cartTotal.ts": "export const cartTotal = () => 0;\n",
       "src/Card.xml": '<Component id="Card"><Signature purpose="a template" /></Component>\n',
     });
-    expect(run(dir, "src")).toMatchObject({ exitCode: 0 });
+    expect(run(dir)).toMatchObject({ exitCode: 0 });
   });
 
   test("fails on an unsigned or gone method, a stub without its class and a service without a stub", () => {
-    const dir = tempTree({
+    const dir = repo({
       "client/shop/CartService.ts": "export class CartService {\n  add() {}\n  remove() {}\n}\n",
       "client/shop/CartService.xml": stub("CartService", "add", "empty"),
       "client/UserService.ts": "export class UserService extends Object {\n  load() {}\n}\n",
       "client/Lost.xml": stub("Lost", "go"),
       "client/MapService.ts": 'const motion = matchMedia("x");\nexport class MapService {}\n',
       "client/MapService.xml": stub("MapService"),
-      "cml/App.xml": '<Component id="App"><Signature kind="service" purpose="p" /></Component>\n',
     });
-    const { exitCode, out } = run(dir, "client");
+    const { exitCode, out } = run(dir);
     expect(exitCode).toBe(1);
     for (const line of [
-      "client/Lost.xml: no Lost.ts beside it",
+      "client/Lost.xml: no client/Lost.ts beside it",
       "client/shop/CartService.xml: unsigned remove",
       "client/shop/CartService.xml: signs empty, which CartService lacks",
       "client/UserService.ts: no signature stub UserService.xml",
@@ -50,24 +56,47 @@ describe("check-service-signatures", () => {
     ]) {
       expect(out).toContain(line);
     }
-    expect(out).not.toContain("App");
   });
 
   test("fails on a stubbed class no module imports, a test's import aside", () => {
-    const dir = tempTree({
+    const dir = repo({
       "src/services/BlendService.ts": "export class BlendService {\n  blend() {}\n}\n",
       "src/services/BlendService.xml": stub("BlendService", "blend"),
       "src/index.cml.ts": 'import BlendService from "./services/BlendService.xml";\nexport default { BlendService };\n',
       "src/test/blend.test.ts": 'import { BlendService } from "../services/BlendService";\n',
     });
-    const failed = run(dir, "src");
+    const failed = run(dir);
     expect(failed.exitCode).toBe(1);
     expect(failed.out).toContain("src/services/BlendService.ts: no module imports it");
     writeFileContent(join(dir, "src/services/index.ts"), 'export { BlendService } from "./BlendService.ts";\n');
-    expect(run(dir, "src")).toMatchObject({ exitCode: 0 });
+    expect(run(dir)).toMatchObject({ exitCode: 0 });
   });
 
-  test("asks for its dirs", () => {
-    expect(run(tempTree({}), "")).toMatchObject({ exitCode: 1 });
+  test("leaves out private methods, abstract classes and server workers", () => {
+    const dir = repo({
+      "src/CartService.ts":
+        "export class CartService {\n  add() {}\n  private async sum() {}\n  protected override tax() {}\n}\n",
+      "src/CartService.xml": stub("CartService", "add"),
+      "src/BaseService.ts": "export abstract class BaseService extends Object {\n  load() {}\n}\n",
+      "server/MailService.ts": "export class MailService extends Object {\n  send() {}\n}\n",
+      "src/index.ts": 'export { CartService } from "./CartService";\n',
+    });
+    expect(run(dir)).toMatchObject({ exitCode: 0 });
+  });
+
+  test("takes a hook signed as a prop, a `get<Name>` signed as a state and an inherited method", () => {
+    const dir = repo({
+      "src/Shop.ts": "export class Shop {\n  open() {}\n}\n",
+      "src/CartService.ts":
+        'import { Shop } from "./Shop";\nexport class CartService extends Shop {\n  onPay = () => {};\n  getTotal() {}\n}\n',
+      "src/CartService.xml": stub("CartService", "open").replace(
+        "  </Signature>",
+        '    <Prop id="onPay" type="action" />\n    <State id="total" type="number" />\n  </Signature>'
+      ),
+      "src/index.ts": 'export { CartService } from "./CartService";\n',
+    });
+    expect(run(dir)).toMatchObject({ exitCode: 0 });
+    writeFileContent(join(dir, "src/CartService.xml"), stub("CartService", "open"));
+    expect(run(dir).out).toContain("src/CartService.xml: unsigned getTotal, onPay");
   });
 });

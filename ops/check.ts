@@ -6,7 +6,7 @@
 //
 // Each gate prints its own findings, and all of them run even when one fails. A gate added to `GATES` runs in every
 // project with no change there. `--tooling` goes to `check-imports`; `--except` leaves a file out of `check-paths`.
-// A gate that needs a project's own arguments stays that project's script: `check-fresh`, `check-service-signatures`.
+// A gate that needs a project's own arguments stays that project's script: `check-fresh`.
 
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -23,6 +23,7 @@ const GATES = [
   ["check-imports.ts", ...tooling.flatMap((dir) => ["--tooling", dir])],
   ["check-paths.sh", ...except.map((path) => `:!${path}`)],
   ["check-app-root.ts"],
+  ["check-service-signatures.ts"],
 ];
 
 const results = await Promise.all(GATES.map(([script, ...args]) => runGate(script, args)));

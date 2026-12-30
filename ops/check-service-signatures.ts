@@ -1,97 +1,91 @@
-// `arrmatura-support check-service-signatures <dirs>`, dirs comma-separated and relative to cwd: fail when a service's
-// signature stub drifts from its class. A stub is `<Name>.xml` with `<Signature kind="service">` beside the class in
-// `<Name>.ts`; it must sign, as `<Method id>`, exactly the class's own public methods (no constructor, no `__` hook,
-// no getter or setter), and each `<Name>Service.ts` that declares `class <Name>Service extends` must have one. The
-// catalog, the vibe tools and a chat's prompt read the stubs, so a method missing there is one nobody can call. Each
-// stubbed class must also be imported by some other module of the project (tests aside), as an app's services barrel
-// does: `reindex` registers only the stub, a shell with no methods, so an unexported class fails only in the browser.
-import { parseArgs } from "node:util";
+// `arrmatura-support check-service-signatures` fails when a service's signature stub drifts from its class. It is one of
+// the shared gates that `check` runs.
+//
+// A stub is `<Name>.xml` with `<Signature kind="service">` beside the class in `<Name>.ts`. It must sign each of the
+// class's own public methods, arrow-function fields included: as `<Method id>`; a hook the template supplies, as
+// `<Prop id>`; a `get<Name>()` the engine reads as a property, as `<State id="name">`. It may sign an inherited method
+// too, but none the class lacks. Private, protected, `#` and `__` methods, getters and setters are left out. Each
+// `<Name>Service.ts` that declares `class <Name>Service extends` must have a stub, but for an abstract class, which no
+// template mounts, and the workers of a top-level `server/`. The catalog, the vibe tools and a chat's prompt read the
+// stubs, so a method missing there is one nobody can call. Each stubbed class must also be imported by some other module
+// of the project (tests aside), as an app's services barrel does: `reindex` registers only the stub, a shell with no
+// methods, so an unexported class fails only in the browser.
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { listFiles } from "./impl/listFiles.ts";
 
 const SERVICE_STUB = /<Signature\b[^>]*\bkind="service"/;
-const METHOD_ID = /<Method\b[^>]*\bid="([^"]+)"/g;
+const SIGNED = /<(Method|Prop|State)\b[^>]*\bid="([^"]+)"/g;
 const SERVICE_FILE = /(^|\/)(\w+Service)\.ts$/;
-const SKIPPED = /(^|\/)(node_modules|dist)\/|(^|\/)test\/|\.test\.ts$/;
+const SKIPPED = /^server\/|(^|\/)(node_modules|dist|test)\/|\.test\.ts$/;
+/** A class member's modifiers and name, at the class body's indent. */
+const HIDDEN = /^ {2}(?:private|protected) (?:(?:static|abstract|override|readonly|async) )*(\w+)/gm;
+const ARROW_FIELD = /^ {2}(?:(?:public|override|readonly) )*(\w+) = (?:async )?(?:\([^)]*\)(?:: [^=]+)?|\w+) =>/gm;
 
-/** Every project module but tests and build output, path → text: who imports a service class. */
-async function modulesOf(root: string) {
-  const files = [...new Bun.Glob("**/*.ts").scanSync({ cwd: root })].filter((f) => !SKIPPED.test(f));
-  return new Map(await Promise.all(files.map(async (f) => [f, await Bun.file(`${root}/${f}`).text()] as const)));
-}
+const files = listFiles(".").filter((file) => /\.(ts|xml)$/.test(file) && !SKIPPED.test(file));
+const texts = new Map(files.sort().map((file) => [file, readFileSync(file, "utf8")]));
+const modules = [...texts].filter(([file]) => file.endsWith(".ts"));
 
-/** A class's own public methods: no constructor, no `__` hook, no getter or setter. */
-const methodsOf = (type: { prototype: object }) =>
-  Object.entries(Object.getOwnPropertyDescriptors(type.prototype))
-    .filter(([name, { value }]) => typeof value === "function" && name !== "constructor" && !name.startsWith("__"))
-    .map(([name]) => name);
-
-const listed = (names: string[]) => names.sort().join(", ");
-
-/** How the service stubs under `dir` drift from their classes, one line per finding; `[]` when none does. */
-async function driftOf(root: string, dirName: string, modules: Map<string, string>): Promise<string[]> {
-  const dir = `${root}/${dirName}`;
-  const files = [...new Bun.Glob("**/*.{xml,ts}").scanSync({ cwd: dir })].filter((f) => !f.includes("node_modules"));
-  files.sort();
-  const drift: string[] = [];
-  for (const file of files.filter((name) => name.endsWith(".xml"))) {
-    const stub = await Bun.file(`${dir}/${file}`).text();
-    if (!SERVICE_STUB.test(stub)) continue;
-    const name = file.replace(/^.*\//, "").replace(/\.xml$/, "");
-    const source = file.replace(/\.xml$/, ".ts");
-    if (!files.includes(source)) {
-      drift.push(`${file}: no ${source} beside it`);
-      continue;
-    }
-    const module: Record<string, unknown> | Error = await import(`${dir}/${source}`).catch((error: unknown) =>
-      error instanceof Error ? error : new Error(String(error))
-    );
-    if (module instanceof Error) {
-      drift.push(`${source}: does not import under bun (${module.message}); move browser globals out of module scope`);
-      continue;
-    }
-    const type = module[name] as { prototype: object } | undefined;
-    if (typeof type !== "function") {
-      drift.push(`${source}: exports no class ${name}`);
-      continue;
-    }
-    const signed = [...stub.matchAll(METHOD_ID)].map((match) => match[1] as string);
-    const own = methodsOf(type);
-    const unsigned = own.filter((method) => !signed.includes(method));
-    const gone = signed.filter((method) => !own.includes(method));
-    if (unsigned.length) drift.push(`${file}: unsigned ${listed(unsigned)}`);
-    if (gone.length) drift.push(`${file}: signs ${listed(gone)}, which ${name} lacks`);
-    const specifier = new RegExp(`from\\s+["'][^"']*/${name}(\\.ts)?["']`);
-    if (![...modules].some(([path, text]) => path !== `${dirName}/${source}` && specifier.test(text))) {
-      drift.push(
-        `${source}: no module imports it, so only the stub registers; export ${name} from the services barrel`
-      );
-    }
-  }
-  for (const file of files) {
-    const name = SERVICE_FILE.exec(file)?.[2];
-    if (!name || file.includes("test/") || files.includes(file.replace(/\.ts$/, ".xml"))) continue;
-    if (new RegExp(`class ${name} extends`).test(await Bun.file(`${dir}/${file}`).text())) {
-      drift.push(`${file}: no signature stub ${name}.xml`);
-    }
-  }
-  return drift;
-}
-
-const { positionals } = parseArgs({ allowPositionals: true });
-const dirs = (positionals[0] ?? "").split(",").filter(Boolean);
-if (!dirs.length) {
-  console.error("❌ check-service-signatures: name the dirs to check, comma-separated: `check-service-signatures src`");
-  process.exit(1);
-}
-const modules = await modulesOf(process.cwd());
-const drift = (
-  await Promise.all(
-    dirs.map(async (dir) => (await driftOf(process.cwd(), dir, modules)).map((line) => `${dir}/${line}`))
-  )
-).flat();
+const drift = (await Promise.all([...texts].map(([file, text]) => driftOf(file, text)))).flat();
 if (drift.length) {
-  console.error(
-    `❌ check-service-signatures: ${drift.length} stub(s) drift from their class:\n   ${drift.join("\n   ")}`
-  );
+  console.error(`❌ check-service-signatures: ${drift.length} finding(s):\n   ${drift.join("\n   ")}`);
   process.exit(1);
 }
-console.log(`✅ check-service-signatures: every service stub signs its class (${dirs.join(", ")})`);
+console.log("✅ check-service-signatures: every service stub signs its class");
+
+/** How the service of `file`, a stub or a class, drifts: one line per finding, `[]` when it does not. */
+async function driftOf(file: string, text: string): Promise<string[]> {
+  if (file.endsWith(".xml")) return SERVICE_STUB.test(text) ? stubDriftOf(file, text) : [];
+  const name = SERVICE_FILE.exec(file)?.[2];
+  if (!name || texts.has(file.replace(/\.ts$/, ".xml"))) return [];
+  return new RegExp(`(?<!abstract )class ${name} extends`).test(text) ? [`${file}: no signature stub ${name}.xml`] : [];
+}
+
+async function stubDriftOf(file: string, stub: string): Promise<string[]> {
+  const name = file.replace(/^.*\//, "").replace(/\.xml$/, "");
+  const source = file.replace(/\.xml$/, ".ts");
+  const code = texts.get(source);
+  if (code === undefined) return [`${file}: no ${source} beside it`];
+
+  const module: Record<string, unknown> | Error = await import(resolve(source)).catch((error: unknown) =>
+    error instanceof Error ? error : new Error(String(error))
+  );
+  if (module instanceof Error) {
+    return [`${source}: does not import under bun (${module.message}); move browser globals out of module scope`];
+  }
+  const type = module[name] as (new () => object) | undefined;
+  if (typeof type !== "function") return [`${source}: exports no class ${name}`];
+
+  const signed = [...stub.matchAll(SIGNED)].map(([, tag, id]) => ({ tag, id }));
+  const own = methodsOf(type, code);
+  const isSigned = (method: string) =>
+    signed.some(({ tag, id }) => (tag === "State" ? `get${id[0]?.toUpperCase()}${id.slice(1)}` : id) === method);
+  const unsigned = own.filter((method) => !isSigned(method));
+  const gone = signed
+    .filter(({ tag, id }) => tag === "Method" && !own.includes(id) && !(id in type.prototype))
+    .map(({ id }) => id);
+  const specifier = new RegExp(`from\\s+["'][^"']*/${name}(\\.ts)?["']`);
+  const isImported = modules.some(([path, text]) => path !== source && specifier.test(text));
+  return [
+    ...(unsigned.length ? [`${file}: unsigned ${listed(unsigned)}`] : []),
+    ...(gone.length ? [`${file}: signs ${listed(gone)}, which ${name} lacks`] : []),
+    ...(isImported
+      ? []
+      : [`${source}: no module imports it, so only the stub registers; export ${name} from the services barrel`]),
+  ];
+}
+
+/** A class's own public methods, by its prototype and its source `code`: only the source tells a private one. */
+function methodsOf(type: { prototype: object }, code: string): string[] {
+  const hidden = new Set([...code.matchAll(HIDDEN)].map((match) => match[1]));
+  const declared = Object.entries(Object.getOwnPropertyDescriptors(type.prototype))
+    .filter(([name, { value }]) => typeof value === "function" && name !== "constructor")
+    .map(([name]) => name);
+  const arrows = [...code.matchAll(ARROW_FIELD)].map((match) => match[1]);
+  return [...declared, ...arrows].filter((name) => !name.startsWith("__") && !hidden.has(name));
+}
+
+function listed(names: string[]) {
+  return names.sort().join(", ");
+}
