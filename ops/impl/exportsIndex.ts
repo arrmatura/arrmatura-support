@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { capitalize } from "ultimus";
 
 const DOC_BLOCK = /\/\*\*([\s\S]*?)\*\//g;
 
@@ -220,9 +221,8 @@ const parseFile = (root: string, path: string, exposed: Exposed): Entry[] => {
 };
 
 const line = (entry: Entry) => {
-  const signature = entry.kind === "fn" ? `${entry.name}${entry.params}` : entry.name;
   const doc = entry.doc || "_(undocumented)_";
-  return `- \`${signature}\`${entry.kind === "type" ? " _(type)_" : ""} — ${doc}`;
+  return `- \`${entry.name}${entry.params}\`${entry.kind === "type" ? " _(type)_" : ""} — ${doc}`;
 };
 
 const byTitle = (entries: Entry[]) => entries.sort((a, b) => a.name.localeCompare(b.name)).map(line);
@@ -254,7 +254,7 @@ export function exportsIndex(
     name: string;
     description?: string;
   };
-  const title = name[0].toUpperCase() + name.slice(1);
+  const title = capitalize(name);
 
   const surface = publicSurface(join(root, "index.ts"));
   const all = [...surface].flatMap(([file, exposed]) => (file.startsWith(src) ? parseFile(root, file, exposed) : []));
@@ -314,7 +314,7 @@ _${byName.size} exports across ${modules.length} modules._
       entries.map(({ name, kind, params, doc, file }) => ({
         name,
         kind,
-        signature: kind === "fn" ? `${name}${params}` : name,
+        signature: `${name}${params}`,
         doc,
         module: titleOf.get(dir) ?? dir,
         file,

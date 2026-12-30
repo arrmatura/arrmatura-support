@@ -11,6 +11,7 @@
 
 import { watch } from "node:fs";
 import { writeFileContent } from "arrmatura-host/files";
+import { debounce } from "ultimus";
 import { listFiles } from "./impl/listFiles.ts";
 
 /** One node of a jsDelivr `?structure=tree` listing: a directory carries its children. */
@@ -60,11 +61,7 @@ function main() {
   index();
 
   if (args.includes("--watch")) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    watch(dir, { recursive: true }, () => {
-      clearTimeout(timer);
-      timer = setTimeout(index, 100);
-    });
+    watch(dir, { recursive: true }, debounce(index, 100));
     console.log(`Watching ${dir}/ for added, removed or renamed files`);
   }
 }
