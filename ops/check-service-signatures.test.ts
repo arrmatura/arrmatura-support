@@ -99,4 +99,46 @@ describe("check-service-signatures", () => {
     writeFileContent(join(dir, "src/CartService.xml"), stub("CartService", "open"));
     expect(run(dir).out).toContain("src/CartService.xml: unsigned getTotal, onPay");
   });
+
+  test("fails on a signed prop or state neither the class nor a base has", () => {
+    const signed = (...ids: string[]) =>
+      stub("CartService").replace(
+        "  </Signature>",
+        `${ids.map((id) => `    <State id="${id}" />\n`).join("")}  </Signature>`
+      );
+    const dir = repo({
+      "src/Shop.ts": 'export class Shop {\n  declare city: string;\n  open = true;\n  town = "";\n}\n',
+      "src/CartService.ts": `import { Shop } from "./Shop";
+/** Once had an \`oldTotal\`. */
+export class CartService extends Shop {
+  declare items: string[];
+  coupon?: string;
+  constructor() {
+    super();
+    this.define({ "total(items,rate)": (list: string[], limit: number, step: number) => list.length * limit * step });
+    for (const store of ["Food"]) this.define({ [\`all\${store}\`]: 1 });
+  }
+  protected define(_: object) {}
+  protected up(_: object) {}
+  get size() { return 1; }
+  set filter(_: string) { const error = ""; this.up({ busy: true, error }); }
+}
+`,
+      "src/CartService.xml": signed(
+        ...["items", "coupon", "total", "rate", "size", "filter", "busy", "error", "all&lt;Store&gt;", "city", "open"]
+      ),
+      "src/index.ts": 'export { CartService } from "./CartService";\n',
+    });
+    expect(run(dir)).toMatchObject({ exitCode: 0 });
+    writeFileContent(
+      join(dir, "src/CartService.xml"),
+      signed("items", "oldTotal", "limit", "any&lt;Store&gt;").replace(
+        "<State",
+        '<Prop id="gone" description="of ?id=" />\n    <State'
+      )
+    );
+    expect(run(dir).out).toContain(
+      "src/CartService.xml: signs any<Store>, gone, limit, oldTotal, which CartService lacks\n"
+    );
+  });
 });
