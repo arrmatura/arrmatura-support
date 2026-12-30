@@ -67,4 +67,33 @@ describe("check-template-refs", () => {
     const { stderr } = await runOp("check-template-refs", cwd);
     expect(stderr).toContain("1 finding(s):\n   cml/A.xml:3: @ctrl.b is not signed by AService\n");
   });
+
+  test("fails on a Ref nothing declares in an app, a bare one too, and not in a library", async () => {
+    const files = {
+      "cml/App.xml": template("App", '  <Fragment Ref="open" />\n  <!-- @old.data -->\n  {@open.data}'),
+      "cml/Page.xml": template(
+        "Page",
+        `  <Row If="!@refs.items" db="@db" />\n  <Row click="-> @cart.add(it)" text="{@open.data}" />\n  {@rows.all} {@this.uid} {@gone.x}`
+      ),
+    };
+    const kit = repo({ "cml/Table.xml": template("Table", '  <Fragment Ref="rows" />') });
+    const app = await runOp("check-template-refs", repo({ ...files, "www/index.html": "<html></html>" }, { kit }));
+    expect(app.stderr).toBe(
+      [
+        "❌ check-template-refs: 4 finding(s):",
+        'cml/Page.xml:2: @refs.items: nothing declares Ref="refs"',
+        'cml/Page.xml:2: @db: nothing declares Ref="db"',
+        'cml/Page.xml:3: @cart.add: nothing declares Ref="cart"',
+        'cml/Page.xml:4: @gone.x: nothing declares Ref="gone"\n',
+      ].join("\n   ")
+    );
+    expect(app.code).toBe(1);
+    expect(await runOp("check-template-refs", repo(files, { kit }))).toMatchObject({ code: 0 });
+  });
+
+  test("leaves out plain text, which the engine does not compile", async () => {
+    const body = `  <Input placeholder="name@example.org" hint="Reads \`@cart.items\`" class="@container p-1" />\n  ada@example.org`;
+    const cwd = repo({ "www/index.html": "<html></html>", "cml/App.xml": template("App", body) });
+    expect(await runOp("check-template-refs", cwd)).toMatchObject({ code: 0 });
+  });
 });
