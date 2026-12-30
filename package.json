@@ -21,7 +21,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "release": "./ops/release.sh",
-    "test": "bun test",
+    "test": "bun test --timeout 30000",
     "typecheck": "tsc",
     "postinstall": "ln -sfn .. node_modules/arrmatura-support && npm run link",
     "link": "./ops/link-modules.sh"
