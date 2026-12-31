@@ -23,7 +23,6 @@ The Code Folder structure gives each kind of code one home in its folder `<dir>`
 - A function goes public or internal → its file moves in the same change, and every import follows.
   - `arrmatura-support check-folder-structure` checks the two function rows, as part of `check:shared` in every project's `gates`; `--fix` moves the files and repoints every relative path and package-name import.
   - ⚠️ `--fix` cannot see a path joined from `import.meta.dirname` (it lists the moved files that build one) or a test that asserts the layout. Check both, then run `lint:fix` and the gates.
-  - ⚠️ `--fix` moves with `git mv`, so it fails on a new, untracked file: `git add` it first.
   - A sibling folder (`src/services/`) is outside `<dir>/impl/`'s reach: a function it imports lives in `<dir>/`.
 - Private helpers, constants and types stay in the one file that uses them.
   - A private helper sits at the end of the file, below the exports. A `function` declaration is hoisted, so module-scope code may use it above; an arrow `const` is not, so declare it before the first module-scope use.
