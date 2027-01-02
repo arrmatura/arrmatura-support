@@ -59,7 +59,7 @@ Before writing any helper, grep those two files for what it does (`split`, `dedu
 | `String(x ?? "")`, `String(x ?? "").trim()` | `str(x)`, `strTrim(x)` |
 | `s.split(",").map((e) => e.trim()).filter(Boolean)` | `stringSplit(s, sep?)` — `[]` for nullish or `""`; an array passes through, trimmed |
 | `Math.min(max, Math.max(min, x))` | `clamp(x, min, max)` — numbers, strings or Dates |
-| `Object.fromEntries(Object.entries(o).map(…))` | `objectMapValues(o, fn)` or `objectMapKeys(o, fn)`; with `.filter(…)`: `objectPickBy(o, keep)` |
+| `Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v)]))` | `objectMapValues(o, fn)`; with `.filter(…)`: `objectPickBy(o, keep)` |
 | `list.find((e) => String(e.id) === String(id))` | `find(list, id)` — loose `==`, so `1` matches `"1"` |
 | `new Map(list.map((e) => [e.id, e]))` | `arrayToObject(list)` — keys normalised with `String(id)` |
 | `value && value !== "**" ? list.filter(…) : list` | `filterEquals(list, value, field)` — `""` and `**` pass everything |
