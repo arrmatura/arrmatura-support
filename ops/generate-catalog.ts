@@ -3,7 +3,8 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import type { ComponentPropertyDefinition, ComponentSignature } from "arrmatura";
-import { type Scalar, stringSplit, type XmlNode, xmlParse } from "ultimus";
+import { type XmlNode, xmlParse } from "arrmatura";
+import { type Scalar, stringSplit } from "ultimus";
 
 const ROOT_DIR = path.resolve(".");
 // `generate-catalog.ts [sourceDirs] [outFile] [--extended]`, source dirs comma-separated and relative to cwd.
